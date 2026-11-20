@@ -37,6 +37,7 @@ class TvActivity : Activity() {
     private var okDown = false
     private var longTriggered = false
     private var suspended = false
+    private var activeDialog = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,7 +115,7 @@ class TvActivity : Activity() {
     private fun resetPanelTimer() {
         cancelPanelTimer()
         val current = panel ?: return
-        if (current.tag == "setup" || suspended) return
+        if (current.tag == "setup" || suspended || activeDialog) return
         val duration = if (current.tag == "channels") 10000L else 60000L
         panelTimeout = Runnable { if (panel === current && !suspended) closePanel() }
         handler.postDelayed(panelTimeout!!, duration)
@@ -152,10 +153,10 @@ class TvActivity : Activity() {
     }
     private fun showChannels() {
         if (channels.isEmpty()) return
-        val overlay = FrameLayout(this).apply { tag = "channels" }
+        val overlay = FrameLayout(this).apply { tag = "channels"; setBackgroundColor(0x26000000) }
         val list = ListView(this).apply {
-            setBackgroundColor(0xEB1A142A.toInt())
-            adapter = ArrayAdapter(this@TvActivity, android.R.layout.simple_list_item_1, channels.mapIndexed { i,c -> "${c.number ?: i+1}  ${c.name}" })
+            setBackgroundColor(0xEF211A32.toInt())
+            adapter = ArrayAdapter(this@TvActivity, android.R.layout.simple_list_item_1, channels.mapIndexed { i,c -> "${if (i == index) "● " else "  "}${c.number ?: i+1}  ${c.name}" })
             setOnItemClickListener { _,_,position,_ -> tune(position); closePanel() }
         }
         overlay.addView(list,FrameLayout.LayoutParams((resources.displayMetrics.widthPixels*.42f).toInt().coerceAtLeast(280),-1,Gravity.START))
@@ -165,6 +166,7 @@ class TvActivity : Activity() {
     }
     private fun inputUrl() {
         suspended = true
+        activeDialog = true
         cancelPanelTimer()
         val edit = EditText(this).apply { hint = "https://servidor/lista.m3u"; setSingleLine(true) }
         val dialog = android.app.AlertDialog.Builder(this).setTitle("URL M3U").setView(edit)
@@ -180,7 +182,7 @@ class TvActivity : Activity() {
                 }
             }
         }
-        dialog.setOnDismissListener { suspended = false; resetPanelTimer() }
+        dialog.setOnDismissListener { suspended = false; activeDialog = false; resetPanelTimer() }
         dialog.show()
     }
     private fun pickLocal() {
@@ -213,6 +215,7 @@ class TvActivity : Activity() {
         scope.launch {
             val playlists = withContext(Dispatchers.IO) { store.playlists() }
             suspended = true
+            activeDialog = true
             cancelPanelTimer()
             val dialog = android.app.AlertDialog.Builder(this@TvActivity)
                 .setTitle("Playlists")
