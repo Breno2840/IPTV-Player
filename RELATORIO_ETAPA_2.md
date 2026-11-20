@@ -40,3 +40,13 @@ Reconstrução em andamento. Não realizar merge automático. Testes e APKs deve
 - TV: configuração dos tempos de ocultação e UI final ainda pendentes.
 - Nenhum teste em hardware executado nesta etapa; builds da branch ainda precisam ser comprovados.
 - Sem APKs da Etapa 2 validados e sem screenshots reais.
+
+## Integração na main e continuidade
+
+- A diferença visual persistia porque os builds anteriores usavam a branch main sem os commits da UI.
+- A branch feature/material-you-ui foi integrada à main por PR #1, merge commit 383d997174e4dac56c0c4545b78968416577c3d4.
+- A branch anterior foi mantida.
+- Commit dc6ed749: migração SQLite v2 para favoritos e remoção de playlists.
+- Commit 51c02115: favoritos e exclusão confirmada na interface Mobile.
+- Compilação desses commits: aguardando resultado do GitHub Actions ao redigir esta atualização.
+- **Não considerar a Etapa 2 concluída:** faltam logos/cache, Xtream, atualização de playlists, cores dinâmicas e validação em dispositivos.
