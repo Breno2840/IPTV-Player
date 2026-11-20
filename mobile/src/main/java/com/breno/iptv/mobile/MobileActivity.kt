@@ -88,7 +88,7 @@ class MobileActivity : Activity() {
         header.addView(button("☷") { showPlaylists() }.apply { contentDescription = "Gerenciar playlists"; minWidth = dp(48); minHeight = dp(44) })
         root.addView(header)
         videoFrame = FrameLayout(this).apply { background = shape(Color.BLACK,16); clipToOutline = true }
-        root.addView(videoFrame,LinearLayout.LayoutParams(-1,0).apply { setMargins(dp(10),0,dp(10),0) })
+        root.addView(videoFrame,LinearLayout.LayoutParams(-1,((resources.displayMetrics.widthPixels - dp(20)) * 9 / 16)).apply { setMargins(dp(10),0,dp(10),0) })
         videoFrame.addOnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
             if (!fullscreen) {
                 val width = right - left
@@ -229,6 +229,10 @@ class MobileActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (fullscreen) applyImmersive()
+        else if (::videoFrame.isInitialized) {
+            val width = resources.displayMetrics.widthPixels - dp(20)
+            videoFrame.layoutParams = videoFrame.layoutParams.apply { height = width * 9 / 16 }
+        }
     }
     private fun showFullscreenControls() {
         val exit = fullscreenExit ?: return
