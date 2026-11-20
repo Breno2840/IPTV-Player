@@ -16,6 +16,9 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.google.android.material.color.DynamicColors
 import android.os.Bundle
 import android.view.Gravity
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.content.pm.ActivityInfo
 import android.view.View
 import android.view.WindowManager
 import android.widget.*
@@ -38,6 +41,11 @@ class MobileActivity : Activity() {
     private lateinit var videoFrame: FrameLayout
     private lateinit var video: PlayerView
     private lateinit var videoTitle: TextView
+    private lateinit var compactOverlay: LinearLayout
+    private lateinit var compactExpand: View
+    private var originalOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private var originalUiFlags = 0
+    private var compactHide: Runnable? = null
     private lateinit var search: EditText
     private lateinit var chips: LinearLayout
     private lateinit var list: RecyclerView
@@ -75,29 +83,41 @@ class MobileActivity : Activity() {
         importer = PlaylistImporter(this, store)
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         setContentView(root)
-        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18),dp(12),dp(18),dp(12)) }
-        header.addView(text("IPTV Player",22f).apply { setTypeface(null,Typeface.BOLD) }, LinearLayout.LayoutParams(0,dp(44),1f))
-        header.addView(button("Playlists") { showPlaylists() })
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14),dp(6),dp(14),dp(6)) }
+        header.addView(text("IPTV Player",20f).apply { setTypeface(null,Typeface.BOLD) }, LinearLayout.LayoutParams(0,dp(42),1f))
+        header.addView(button("☷") { showPlaylists() }.apply { contentDescription = "Gerenciar playlists"; minWidth = dp(48); minHeight = dp(44) })
         root.addView(header)
         videoFrame = FrameLayout(this).apply { background = shape(Color.BLACK,16); clipToOutline = true }
-        val dm = resources.displayMetrics
-        root.addView(videoFrame,LinearLayout.LayoutParams(-1,dm.widthPixels * 9 / 16).apply { setMargins(dp(12),0,dp(12),0) })
+        root.addView(videoFrame,LinearLayout.LayoutParams(-1,0).apply { setMargins(dp(10),0,dp(10),0) })
+        videoFrame.addOnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
+            if (!fullscreen) {
+                val width = right - left
+                val desired = width * 9 / 16
+                if (width > 0 && bottom - top != desired) view.layoutParams = view.layoutParams.apply { height = desired }
+            }
+        }
         video = PlayerView(this).apply { useController = false; keepScreenOn = true }
         videoFrame.addView(video,FrameLayout.LayoutParams(-1,-1))
         engine = PlaybackEngine(this,video)
-        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18),dp(9),dp(18),dp(9)) }
+        compactOverlay = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12),dp(5),dp(10),dp(5)); setBackgroundColor(0x99000000.toInt()) }
+        compactExpand = button("⛶") { setFullscreen(true) }.apply { contentDescription = "Abrir vídeo em tela cheia"; minWidth = dp(48); minHeight = dp(44) }
+        compactOverlay.addView(text("IPTV Player",13f), LinearLayout.LayoutParams(0,dp(44),1f))
+        compactOverlay.addView(compactExpand)
+        videoFrame.addView(compactOverlay,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
+        videoFrame.setOnClickListener { showCompactControls() }
+        showCompactControls()
+        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14),dp(2),dp(14),dp(2)) }
         videoTitle = text("Selecione um canal",14f)
-        controls.addView(videoTitle,LinearLayout.LayoutParams(0,dp(40),1f))
-        controls.addView(button("⛶  Expandir") { setFullscreen(true) })
+        controls.addView(videoTitle,LinearLayout.LayoutParams(-1,dp(30)))
         root.addView(controls)
         search = EditText(this).apply {
             hint = "⌕  Buscar canais"; setHintTextColor(0xFFAAA5B9.toInt()); setTextColor(Color.WHITE)
             textSize = 15f; setSingleLine(true); background = shape(surface)
             setPadding(dp(16),0,dp(16),0)
         }
-        root.addView(search,LinearLayout.LayoutParams(-1,dp(52)).apply { setMargins(dp(14),dp(5),dp(14),dp(8)) })
+        root.addView(search,LinearLayout.LayoutParams(-1,dp(46)).apply { setMargins(dp(12),dp(4),dp(12),dp(6)) })
         val chipScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(14),0,dp(14),dp(8)) }
+        chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(12),0,dp(12),dp(5)) }
         chipScroll.addView(chips)
         root.addView(chipScroll)
         list = RecyclerView(this).apply {
@@ -105,7 +125,7 @@ class MobileActivity : Activity() {
             setHasFixedSize(true)
             itemAnimator = null
             clipToPadding = false
-            setPadding(dp(10),0,dp(10),dp(12))
+            setPadding(dp(8),0,dp(8),dp(20))
         }
         adapter = ChannelAdapter()
         list.adapter = adapter
@@ -138,7 +158,7 @@ class MobileActivity : Activity() {
                 setPadding(dp(18),dp(9),dp(18),dp(9))
                 setOnClickListener { selectedGroup = group; renderCategories(); filterChannels() }
             }
-            chips.addView(chip,LinearLayout.LayoutParams(-2,dp(40)).apply { rightMargin = dp(8) })
+            chips.addView(chip,LinearLayout.LayoutParams(-2,dp(34)).apply { rightMargin = dp(6) })
         }
     }
     private fun filterChannels() {
@@ -157,23 +177,35 @@ class MobileActivity : Activity() {
         adapter.notifyDataSetChanged()
         scope.launch { prefs.setLast(channel.id) }
     }
+    private fun showCompactControls() {
+        if (fullscreen || !::compactOverlay.isInitialized) return
+        compactOverlay.visibility = View.VISIBLE
+        compactHide?.let(handler::removeCallbacks)
+        compactHide = Runnable { if (!fullscreen) compactOverlay.visibility = View.GONE }
+        handler.postDelayed(compactHide!!,3000)
+    }
     private fun setFullscreen(enabled: Boolean) {
         if (fullscreen == enabled) return
         fullscreen = enabled
+        compactHide?.let(handler::removeCallbacks)
         videoFrame.removeView(video)
         if (enabled) {
+            originalOrientation = requestedOrientation
+            originalUiFlags = window.decorView.systemUiVisibility
             root.visibility = View.GONE
             val frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
             fullRoot = frame
             addContentView(frame,android.view.ViewGroup.LayoutParams(-1,-1))
             frame.addView(video,FrameLayout.LayoutParams(-1,-1))
-            val exit = button("✕  Fechar") { setFullscreen(false) }
-            fullscreenExit = exit
+            val controls = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14),dp(10),dp(14),dp(10)); setBackgroundColor(0x99000000.toInt()) }
+            controls.addView(text(current?.name ?: "IPTV Player",16f),LinearLayout.LayoutParams(0,dp(44),1f))
+            controls.addView(button("✕") { setFullscreen(false) }.apply { contentDescription = "Sair da tela cheia"; minWidth = dp(48); minHeight = dp(44) })
+            fullscreenExit = controls
             frame.setOnClickListener { showFullscreenControls() }
-            frame.addView(exit,FrameLayout.LayoutParams(-2,dp(46),Gravity.TOP or Gravity.END).apply { setMargins(0,dp(14),dp(14),0) })
-            window.decorView.systemUiVisibility = 5894
+            frame.addView(controls,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
+            applyImmersive()
             showFullscreenControls()
-            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         } else {
             hideControls?.let(handler::removeCallbacks)
             fullscreenExit = null
@@ -182,9 +214,21 @@ class MobileActivity : Activity() {
             fullRoot = null
             videoFrame.addView(video,FrameLayout.LayoutParams(-1,-1))
             root.visibility = View.VISIBLE
-            window.decorView.systemUiVisibility = 0
-            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            window.decorView.systemUiVisibility = originalUiFlags
+            requestedOrientation = originalOrientation
+            showCompactControls()
         }
+    }
+    private fun applyImmersive() {
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && fullscreen) applyImmersive()
+    }
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (fullscreen) applyImmersive()
     }
     private fun showFullscreenControls() {
         val exit = fullscreenExit ?: return
@@ -271,7 +315,7 @@ class MobileActivity : Activity() {
         override fun onCreateViewHolder(parent: android.view.ViewGroup,viewType: Int): Holder {
             val row = LinearLayout(this@MobileActivity).apply {
                 gravity = Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(16),dp(10),dp(14),dp(10))
+                setPadding(dp(10),dp(4),dp(10),dp(4))
                 background = shape(surface,16)
             }
             val logo = ImageView(this@MobileActivity).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageResource(android.R.drawable.ic_menu_gallery) }
@@ -280,7 +324,9 @@ class MobileActivity : Activity() {
             val state = text("",14f,purple)
             row.addView(logo,LinearLayout.LayoutParams(dp(44),dp(40)))
             row.addView(number,LinearLayout.LayoutParams(dp(42),dp(48)))
-            row.addView(name,LinearLayout.LayoutParams(0,dp(48),1f))
+            name.maxLines = 2
+            name.ellipsize = android.text.TextUtils.TruncateAt.END
+            row.addView(name,LinearLayout.LayoutParams(0,dp(42),1f))
             row.addView(state,LinearLayout.LayoutParams(dp(34),dp(48)))
             return Holder(row,logo,number,name,state)
         }
@@ -306,7 +352,7 @@ class MobileActivity : Activity() {
             }
             holder.name.setTextColor(if (c.id == current?.id) purple else Color.WHITE)
             holder.row.setOnClickListener { tune(c) }
-            holder.row.layoutParams = RecyclerView.LayoutParams(-1,dp(68)).apply { bottomMargin = dp(6) }
+            holder.row.layoutParams = RecyclerView.LayoutParams(-1,dp(56)).apply { bottomMargin = dp(3) }
         }
         fun submit(next: List<Channel>) {
             val old = visible
@@ -320,5 +366,5 @@ class MobileActivity : Activity() {
             diff.dispatchUpdatesTo(this)
         }
     }
-    override fun onDestroy() { hideControls?.let(handler::removeCallbacks); scope.cancel(); engine.release(); store.close(); super.onDestroy() }
+    override fun onDestroy() { compactHide?.let(handler::removeCallbacks); hideControls?.let(handler::removeCallbacks); scope.cancel(); engine.release(); store.close(); super.onDestroy() }
 }
