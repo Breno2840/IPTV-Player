@@ -22,6 +22,27 @@ class PlaylistImporter(private val context: Context, private val store: ChannelS
             channels.size
         } finally { conn.disconnect() }
     }
+    /** Refreshes a playlist transactionally, retaining its id and existing data on network/parse failure. */
+    suspend fun refresh(playlist: Playlist): Int = withContext(Dispatchers.IO) {
+        val id = playlist.id
+        val channels = when (playlist.kind) {
+            "url" -> {
+                val conn = URL(playlist.source).openConnection() as HttpURLConnection
+                conn.connectTimeout = 10000; conn.readTimeout = 20000
+                try {
+                    require(conn.responseCode in 200..299) { "Servidor indisponível" }
+                    conn.inputStream.bufferedReader().use { M3uParser.parseLines(it.lineSequence(), id) }
+                } finally { conn.disconnect() }
+            }
+            "local" -> context.contentResolver.openInputStream(Uri.parse(playlist.source))?.bufferedReader()?.use {
+                M3uParser.parseLines(it.lineSequence(), id)
+            } ?: error("Arquivo local indisponível")
+            else -> error("Formato de playlist não suportado")
+        }
+        require(channels.isNotEmpty()) { "A atualização retornou uma lista vazia" }
+        store.put(playlist, channels)
+        channels.size
+    }
     suspend fun importLocal(uri: Uri): Int = withContext(Dispatchers.IO) {
         val id = UUID.randomUUID().toString()
         val channels = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {
