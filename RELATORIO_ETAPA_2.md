@@ -20,3 +20,23 @@ Branch criada de `main` no commit `734805c079be8e5d77eaa4d9231ab3d47539b724`.
 ## Status
 
 Reconstrução em andamento. Não realizar merge automático. Testes e APKs devem ser registrados somente após execução comprovada.
+
+## Alterações publicadas nesta branch
+
+- Mobile: interface escura com destaque roxo, vídeo 16:9, cabeçalho, busca, chips de grupos reais, RecyclerView com DiffUtil e indicação de canal em reprodução.
+- Mobile: gerenciamento inicial de playlists em diálogo, importação URL/SAF e seleção de playlist ativa.
+- Mobile: modo fullscreen reaproveitando o mesmo PlayerView/PlaybackEngine, com configChanges de orientação.
+- TV: painel lateral com aparência escura e indicação do canal atual; proteção adicional dos temporizadores durante diálogos.
+- Nenhuma alteração feita no PlaybackEngine ou no Media3.
+
+## Pendências conhecidas e verificações
+
+- Favoritos: chip existe, mas o armazenamento e a alternância de favoritos **não estão implementados**; não considerar concluído.
+- Logos e cache: ainda não implementados.
+- Xtream Codes: não implementado no código publicado.
+- Atualização/remoção de playlists: não implementadas.
+- Cores dinâmicas Android 12+: ainda não implementadas.
+- Mobile: controles fullscreen com ocultação automática e tratamento completo de rotação ainda precisam de revisão.
+- TV: configuração dos tempos de ocultação e UI final ainda pendentes.
+- Nenhum teste em hardware executado nesta etapa; builds da branch ainda precisam ser comprovados.
+- Sem APKs da Etapa 2 validados e sem screenshots reais.
