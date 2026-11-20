@@ -37,6 +37,7 @@ class MobileActivity : Activity() {
     private lateinit var adapter: ChannelAdapter
     private var channels = emptyList<Channel>()
     private var current: Channel? = null
+    private var favorites = emptySet<String>()
     private var selectedGroup = "Todos"
     private var fullscreen = false
     private var fullRoot: FrameLayout? = null
@@ -107,6 +108,7 @@ class MobileActivity : Activity() {
         if (playlists.isEmpty()) { renderCategories(); filterChannels(); return }
         val active = prefs.activePlaylist()?.takeIf { id -> playlists.any { it.id == id } } ?: playlists.first().id
         channels = withContext(Dispatchers.IO) { store.channels(active) }
+        favorites = withContext(Dispatchers.IO) { store.favorites() }
         selectedGroup = "Todos"
         renderCategories()
         filterChannels()
@@ -129,7 +131,7 @@ class MobileActivity : Activity() {
         if (!::adapter.isInitialized) return
         val q = if (::search.isInitialized) search.text.toString().trim() else ""
         val result = channels.filter { c ->
-            (selectedGroup == "Todos" || (selectedGroup != "Favoritos" && c.group == selectedGroup)) &&
+            (selectedGroup == "Todos" || (selectedGroup == "Favoritos" && c.id in favorites) || (selectedGroup != "Favoritos" && c.group == selectedGroup)) &&
                 c.name.contains(q,true)
         }
         adapter.submit(result)
@@ -173,7 +175,21 @@ class MobileActivity : Activity() {
             AlertDialog.Builder(this@MobileActivity).setTitle("Gerenciar playlists")
                 .setItems(choices.toTypedArray()) { _, which ->
                     when {
-                        which < playlists.size -> scope.launch { prefs.setActive(playlists[which].id); reload() }
+                        which < playlists.size -> AlertDialog.Builder(this@MobileActivity)
+                            .setTitle(playlists[which].name)
+                            .setItems(arrayOf("Selecionar", "Remover playlist")) { _, action ->
+                                if (action == 0) scope.launch { prefs.setActive(playlists[which].id); reload() }
+                                else AlertDialog.Builder(this@MobileActivity).setTitle("Remover playlist?")
+                                    .setMessage("Os canais desta playlist serão removidos.")
+                                    .setNegativeButton("Cancelar",null).setPositiveButton("Remover") { _,_ ->
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { store.deletePlaylist(playlists[which].id) }
+                                            val remaining = withContext(Dispatchers.IO) { store.playlists() }
+                                            if (remaining.isNotEmpty()) prefs.setActive(remaining.first().id)
+                                            channels = emptyList(); reload()
+                                        }
+                                    }.show()
+                            }.show()
                         which == playlists.size -> inputUrl()
                         which == playlists.size+1 -> pickLocal()
                         else -> Toast.makeText(this@MobileActivity,"Xtream ainda não implementado",Toast.LENGTH_LONG).show()
@@ -239,7 +255,15 @@ class MobileActivity : Activity() {
             val c = visible[position]
             holder.number.text = c.number?.toString() ?: "▣"
             holder.name.text = c.name
-            holder.state.text = if (c.id == current?.id) "●" else ""
+            holder.state.text = if (c.id in favorites) "♥" else "♡"
+            holder.state.setOnClickListener {
+                val favorite = c.id !in favorites
+                favorites = if (favorite) favorites + c.id else favorites - c.id
+                scope.launch { withContext(Dispatchers.IO) { store.setFavorite(c.id,favorite) } }
+                filterChannels()
+                notifyDataSetChanged()
+            }
+            holder.name.setTextColor(if (c.id == current?.id) purple else Color.WHITE)
             holder.row.setOnClickListener { tune(c) }
             holder.row.layoutParams = RecyclerView.LayoutParams(-1,dp(68)).apply { bottomMargin = dp(6) }
         }
