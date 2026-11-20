@@ -5,13 +5,29 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-class ChannelStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "iptv.db", null, 1) {
+class ChannelStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "iptv.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE playlists(id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL)")
         db.execSQL("CREATE TABLE channels(id TEXT NOT NULL, playlist_id TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL, number INTEGER, logo TEXT, group_name TEXT, epg_id TEXT, PRIMARY KEY(id, playlist_id))")
         db.execSQL("CREATE INDEX channels_playlist ON channels(playlist_id)")
+        db.execSQL("CREATE TABLE favorites(channel_id TEXT PRIMARY KEY)")
     }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("CREATE TABLE IF NOT EXISTS favorites(channel_id TEXT PRIMARY KEY)")
+    }
+    fun favorites(): Set<String> = readableDatabase.rawQuery("SELECT channel_id FROM favorites", null).use { cursor ->
+        buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
+    }
+    fun setFavorite(channelId: String, favorite: Boolean) {
+        if (favorite) writableDatabase.insertWithOnConflict("favorites", null, ContentValues().apply { put("channel_id", channelId) }, SQLiteDatabase.CONFLICT_IGNORE)
+        else writableDatabase.delete("favorites", "channel_id=?", arrayOf(channelId))
+    }
+    fun deletePlaylist(playlistId: String) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try { db.delete("channels", "playlist_id=?", arrayOf(playlistId)); db.delete("playlists", "id=?", arrayOf(playlistId)); db.setTransactionSuccessful() }
+        finally { db.endTransaction() }
+    }
     fun put(playlist: Playlist, channels: List<Channel>) {
         val db = writableDatabase
         db.beginTransaction()
