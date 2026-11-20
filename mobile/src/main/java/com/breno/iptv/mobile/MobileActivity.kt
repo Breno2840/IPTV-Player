@@ -7,6 +7,13 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.widget.ImageView
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.google.android.material.color.DynamicColors
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -41,9 +48,16 @@ class MobileActivity : Activity() {
     private var selectedGroup = "Todos"
     private var fullscreen = false
     private var fullRoot: FrameLayout? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var hideControls: Runnable? = null
+    private var fullscreenExit: View? = null
     private val bg = Color.rgb(15, 13, 23)
     private val surface = Color.rgb(32, 29, 44)
-    private val purple = Color.rgb(174, 146, 255)
+    private val purple by lazy {
+        if (Build.VERSION.SDK_INT >= 31 && DynamicColors.isDynamicColorAvailable()) {
+            try { getColor(android.R.color.system_accent1_200) } catch (_: Exception) { Color.rgb(174,146,255) }
+        } else Color.rgb(174,146,255)
+    }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun shape(color: Int, radius: Int = 18) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     private fun text(label: String, size: Float = 16f, color: Int = Color.WHITE) = TextView(this).apply {
@@ -105,7 +119,7 @@ class MobileActivity : Activity() {
     }
     private suspend fun reload() {
         val playlists = withContext(Dispatchers.IO) { store.playlists() }
-        if (playlists.isEmpty()) { renderCategories(); filterChannels(); return }
+        if (playlists.isEmpty()) { channels = emptyList(); renderCategories(); filterChannels(); Toast.makeText(this@MobileActivity,"Adicione uma playlist para começar",Toast.LENGTH_LONG).show(); return }
         val active = prefs.activePlaylist()?.takeIf { id -> playlists.any { it.id == id } } ?: playlists.first().id
         channels = withContext(Dispatchers.IO) { store.channels(active) }
         favorites = withContext(Dispatchers.IO) { store.favorites() }
@@ -154,10 +168,15 @@ class MobileActivity : Activity() {
             addContentView(frame,android.view.ViewGroup.LayoutParams(-1,-1))
             frame.addView(video,FrameLayout.LayoutParams(-1,-1))
             val exit = button("✕  Fechar") { setFullscreen(false) }
+            fullscreenExit = exit
+            frame.setOnClickListener { showFullscreenControls() }
             frame.addView(exit,FrameLayout.LayoutParams(-2,dp(46),Gravity.TOP or Gravity.END).apply { setMargins(0,dp(14),dp(14),0) })
             window.decorView.systemUiVisibility = 5894
+            showFullscreenControls()
             requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         } else {
+            hideControls?.let(handler::removeCallbacks)
+            fullscreenExit = null
             fullRoot?.removeView(video)
             fullRoot?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
             fullRoot = null
@@ -167,18 +186,31 @@ class MobileActivity : Activity() {
             requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
+    private fun showFullscreenControls() {
+        val exit = fullscreenExit ?: return
+        exit.visibility = View.VISIBLE
+        hideControls?.let(handler::removeCallbacks)
+        hideControls = Runnable { exit.visibility = View.GONE }
+        handler.postDelayed(hideControls!!,3000)
+    }
     override fun onBackPressed() { if (fullscreen) setFullscreen(false) else super.onBackPressed() }
     private fun showPlaylists() {
         scope.launch {
             val playlists = withContext(Dispatchers.IO) { store.playlists() }
-            val choices = playlists.map { "▶  ${it.name}" } + listOf("＋  Adicionar URL M3U","＋  Importar arquivo local","Xtream Codes (indisponível nesta versão)")
+            val choices = playlists.map { "▶  ${it.name}" } + listOf("＋  Adicionar URL M3U","＋  Importar arquivo local")
             AlertDialog.Builder(this@MobileActivity).setTitle("Gerenciar playlists")
                 .setItems(choices.toTypedArray()) { _, which ->
                     when {
                         which < playlists.size -> AlertDialog.Builder(this@MobileActivity)
                             .setTitle(playlists[which].name)
-                            .setItems(arrayOf("Selecionar", "Remover playlist")) { _, action ->
+                            .setItems(arrayOf("Selecionar", "Atualizar playlist", "Remover playlist")) { _, action ->
                                 if (action == 0) scope.launch { prefs.setActive(playlists[which].id); reload() }
+                                else if (action == 1) scope.launch {
+                                    try {
+                                        importer.refresh(playlists[which]); reload()
+                                        Toast.makeText(this@MobileActivity,"Playlist atualizada",Toast.LENGTH_SHORT).show()
+                                    } catch (e: Exception) { Toast.makeText(this@MobileActivity,e.message ?: "Falha na atualização",Toast.LENGTH_LONG).show() }
+                                }
                                 else AlertDialog.Builder(this@MobileActivity).setTitle("Remover playlist?")
                                     .setMessage("Os canais desta playlist serão removidos.")
                                     .setNegativeButton("Cancelar",null).setPositiveButton("Remover") { _,_ ->
@@ -192,7 +224,7 @@ class MobileActivity : Activity() {
                             }.show()
                         which == playlists.size -> inputUrl()
                         which == playlists.size+1 -> pickLocal()
-                        else -> Toast.makeText(this@MobileActivity,"Xtream ainda não implementado",Toast.LENGTH_LONG).show()
+                        else -> Unit
                     }
                 }.setNegativeButton("Fechar",null).show()
         }
@@ -235,25 +267,34 @@ class MobileActivity : Activity() {
     }
     private inner class ChannelAdapter : RecyclerView.Adapter<ChannelAdapter.Holder>() {
         private var visible = emptyList<Channel>()
-        inner class Holder(val row: LinearLayout, val number: TextView, val name: TextView, val state: TextView) : RecyclerView.ViewHolder(row)
+        inner class Holder(val row: LinearLayout, val logo: ImageView, val number: TextView, val name: TextView, val state: TextView) : RecyclerView.ViewHolder(row)
         override fun onCreateViewHolder(parent: android.view.ViewGroup,viewType: Int): Holder {
             val row = LinearLayout(this@MobileActivity).apply {
                 gravity = Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(16),dp(10),dp(14),dp(10))
                 background = shape(surface,16)
             }
+            val logo = ImageView(this@MobileActivity).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageResource(android.R.drawable.ic_menu_gallery) }
             val number = text("",14f,purple).apply { gravity = Gravity.CENTER }
             val name = text("",16f)
             val state = text("",14f,purple)
-            row.addView(number,LinearLayout.LayoutParams(dp(54),dp(48)))
+            row.addView(logo,LinearLayout.LayoutParams(dp(44),dp(40)))
+            row.addView(number,LinearLayout.LayoutParams(dp(42),dp(48)))
             row.addView(name,LinearLayout.LayoutParams(0,dp(48),1f))
             row.addView(state,LinearLayout.LayoutParams(dp(34),dp(48)))
-            return Holder(row,number,name,state)
+            return Holder(row,logo,number,name,state)
         }
         override fun getItemCount() = visible.size
+        override fun onViewRecycled(holder: Holder) { Glide.with(holder.logo).clear(holder.logo); super.onViewRecycled(holder) }
         override fun onBindViewHolder(holder: Holder,position: Int) {
             val c = visible[position]
-            holder.number.text = c.number?.toString() ?: "▣"
+            holder.number.text = c.number?.toString() ?: ""
+            Glide.with(holder.logo).clear(holder.logo)
+            if (!c.logo.isNullOrBlank()) {
+                Glide.with(holder.logo).load(c.logo).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                    .override(dp(64),dp(64)).placeholder(android.R.drawable.ic_menu_gallery)
+                    .error(android.R.drawable.ic_menu_gallery).into(holder.logo)
+            } else holder.logo.setImageResource(android.R.drawable.ic_menu_gallery)
             holder.name.text = c.name
             holder.state.text = if (c.id in favorites) "♥" else "♡"
             holder.state.setOnClickListener {
@@ -279,5 +320,5 @@ class MobileActivity : Activity() {
             diff.dispatchUpdatesTo(this)
         }
     }
-    override fun onDestroy() { scope.cancel(); engine.release(); store.close(); super.onDestroy() }
+    override fun onDestroy() { hideControls?.let(handler::removeCallbacks); scope.cancel(); engine.release(); store.close(); super.onDestroy() }
 }
