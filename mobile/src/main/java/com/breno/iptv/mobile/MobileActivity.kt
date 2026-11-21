@@ -261,7 +261,7 @@ class MobileActivity : Activity() {
         bar.addView(button("‹") { closePage() }.apply { contentDescription = "Voltar"; minWidth = dp(48) })
         bar.addView(text(title,21f).apply { setTypeface(null,Typeface.BOLD) },LinearLayout.LayoutParams(0,dp(52),1f))
         content.addView(bar)
-        val scroll = ScrollView(this).apply { fillViewport = true }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(body)
         content.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
