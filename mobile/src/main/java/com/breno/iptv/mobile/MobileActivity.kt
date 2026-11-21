@@ -55,6 +55,9 @@ class MobileActivity : Activity() {
     private var favorites = emptySet<String>()
     private var selectedGroup = "Todos"
     private var fullscreen = false
+    private var overlayPage: View? = null
+    private var emptyMessage: TextView? = null
+    private var busy = false
     private var fullRoot: FrameLayout? = null
     private val handler = Handler(Looper.getMainLooper())
     private var hideControls: Runnable? = null
@@ -85,7 +88,7 @@ class MobileActivity : Activity() {
         setContentView(root)
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14),dp(6),dp(14),dp(6)) }
         header.addView(text("IPTV Player",20f).apply { setTypeface(null,Typeface.BOLD) }, LinearLayout.LayoutParams(0,dp(42),1f))
-        header.addView(button("☷") { showPlaylists() }.apply { contentDescription = "Gerenciar playlists"; minWidth = dp(48); minHeight = dp(44) })
+        header.addView(button("⚙") { showSettingsPage() }.apply { contentDescription = "Configurações"; minWidth = dp(48); minHeight = dp(44) })
         root.addView(header)
         videoFrame = FrameLayout(this).apply { background = shape(Color.BLACK,16); clipToOutline = true }
         root.addView(videoFrame,LinearLayout.LayoutParams(-1,((resources.displayMetrics.widthPixels - dp(20)) * 9 / 16)).apply { setMargins(dp(10),0,dp(10),0) })
@@ -129,7 +132,11 @@ class MobileActivity : Activity() {
         }
         adapter = ChannelAdapter()
         list.adapter = adapter
-        root.addView(list,LinearLayout.LayoutParams(-1,0,1f))
+        val listContainer = FrameLayout(this)
+        listContainer.addView(list,FrameLayout.LayoutParams(-1,-1))
+        emptyMessage = text("Adicione uma playlist para começar",15f,0xFFBEB8CD.toInt()).apply { gravity = Gravity.CENTER; visibility = View.GONE; setPadding(dp(24),dp(12),dp(24),dp(12)) }
+        listContainer.addView(emptyMessage,FrameLayout.LayoutParams(-1,-1))
+        root.addView(listContainer,LinearLayout.LayoutParams(-1,0,1f))
         search.addTextChangedListener(object: android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { filterChannels() }
@@ -139,7 +146,7 @@ class MobileActivity : Activity() {
     }
     private suspend fun reload() {
         val playlists = withContext(Dispatchers.IO) { store.playlists() }
-        if (playlists.isEmpty()) { channels = emptyList(); renderCategories(); filterChannels(); Toast.makeText(this@MobileActivity,"Adicione uma playlist para começar",Toast.LENGTH_LONG).show(); return }
+        if (playlists.isEmpty()) { channels = emptyList(); renderCategories(); filterChannels(); return }
         val active = prefs.activePlaylist()?.takeIf { id -> playlists.any { it.id == id } } ?: playlists.first().id
         channels = withContext(Dispatchers.IO) { store.channels(active) }
         favorites = withContext(Dispatchers.IO) { store.favorites() }
@@ -169,6 +176,7 @@ class MobileActivity : Activity() {
                 c.name.contains(q,true)
         }
         adapter.submit(result)
+        emptyMessage?.apply { text = when { channels.isEmpty() -> "Nenhum canal disponível. Adicione ou atualize uma playlist."; result.isEmpty() -> "Nenhum canal encontrado para esta busca."; else -> "" }; visibility = if (result.isEmpty()) View.VISIBLE else View.GONE }
     }
     private fun tune(channel: Channel) {
         current = channel
@@ -241,8 +249,100 @@ class MobileActivity : Activity() {
         hideControls = Runnable { exit.visibility = View.GONE }
         handler.postDelayed(hideControls!!,3000)
     }
-    override fun onBackPressed() { if (fullscreen) setFullscreen(false) else super.onBackPressed() }
+    override fun onBackPressed() { if (fullscreen) setFullscreen(false) else if (overlayPage != null) closePage() else super.onBackPressed() }
+
+    private fun openPage(title: String, build: (LinearLayout) -> Unit) {
+        closePage()
+        val frame = FrameLayout(this).apply { setBackgroundColor(bg); isClickable = true }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(16)) }
+        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        bar.addView(button("‹") { closePage() }.apply { contentDescription = "Voltar"; minWidth = dp(48) })
+        bar.addView(text(title,21f).apply { setTypeface(null,Typeface.BOLD) },LinearLayout.LayoutParams(0,dp(52),1f))
+        content.addView(bar)
+        val scroll = ScrollView(this).apply { fillViewport = true }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(body)
+        content.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        frame.addView(content,FrameLayout.LayoutParams(-1,-1))
+        (window.decorView as ViewGroup).addView(frame,ViewGroup.LayoutParams(-1,-1))
+        overlayPage = frame
+        build(body)
+    }
+    private fun closePage() {
+        overlayPage?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        overlayPage = null
+    }
+    private fun pageAction(body: LinearLayout, label: String, action: () -> Unit) {
+        body.addView(button(label,action).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18),dp(12),dp(18),dp(12))
+        },LinearLayout.LayoutParams(-1,dp(52)).apply { bottomMargin = dp(8) })
+    }
+    private fun showSettingsPage() {
+        openPage("Configurações") { body ->
+            body.addView(text("Aparência",17f,purple).apply { setPadding(0,dp(12),0,dp(12)) })
+            body.addView(text("Tema escuro ativo",15f),LinearLayout.LayoutParams(-1,dp(42)))
+            body.addView(text(if (Build.VERSION.SDK_INT >= 31 && DynamicColors.isDynamicColorAvailable()) "Destaque com cores dinâmicas do sistema" else "Destaque violeta padrão",14f,0xFFBEB8CD.toInt()))
+            body.addView(text("Reprodução",17f,purple).apply { setPadding(0,dp(24),0,dp(12)) })
+            body.addView(text("Motor: Media3 ExoPlayer · vídeo 16:9",14f))
+            body.addView(text("Playlists",17f,purple).apply { setPadding(0,dp(24),0,dp(12)) })
+            pageAction(body,"Gerenciar playlists") { showPlaylists() }
+            body.addView(text("Sobre",17f,purple).apply { setPadding(0,dp(20),0,dp(12)) })
+            val version = try { packageManager.getPackageInfo(packageName,0).versionName } catch (_: Exception) { "desconhecida" }
+            body.addView(text("IPTV Player Mobile · versão $version",14f))
+        }
+    }
     private fun showPlaylists() {
+        openPage("Minhas playlists") { body ->
+            val status = text("Carregando playlists…",14f,0xFFBEB8CD.toInt())
+            body.addView(status,LinearLayout.LayoutParams(-1,dp(44)))
+            pageAction(body,"＋  Adicionar playlist") {
+                AlertDialog.Builder(this).setTitle("Adicionar playlist")
+                    .setItems(arrayOf("URL M3U","Arquivo local")) { _, which ->
+                        if (which == 0) inputUrl() else pickLocal()
+                    }.setNegativeButton("Cancelar",null).show()
+            }
+            scope.launch {
+                val playlists = withContext(Dispatchers.IO) { store.playlists() }
+                if (overlayPage == null) return@launch
+                status.text = if (playlists.isEmpty()) "Nenhuma playlist cadastrada" else "${playlists.size} playlist(s)"
+                val active = prefs.activePlaylist()
+                for (playlist in playlists) {
+                    val count = withContext(Dispatchers.IO) { store.channels(playlist.id).size }
+                    val row = LinearLayout(this@MobileActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12),dp(8),dp(8),dp(8)); background = shape(surface,14) }
+                    val detail = text("${if (playlist.id == active) "●  " else ""}${playlist.name}\n$count canais",15f).apply { maxLines = 2 }
+                    row.addView(detail,LinearLayout.LayoutParams(0,dp(58),1f))
+                    row.addView(button("⋮") {
+                        AlertDialog.Builder(this@MobileActivity).setTitle(playlist.name)
+                            .setItems(arrayOf("Selecionar","Atualizar","Remover")) { _, choice ->
+                                when (choice) {
+                                    0 -> scope.launch { prefs.setActive(playlist.id); reload(); showPlaylists() }
+                                    1 -> scope.launch {
+                                        if (busy) return@launch
+                                        busy = true; status.text = "Atualizando playlist…"
+                                        try { importer.refresh(playlist); reload(); showPlaylists() }
+                                        catch (_: Exception) { status.text = "Não foi possível atualizar. A lista anterior foi preservada."; Toast.makeText(this@MobileActivity,"Falha ao atualizar playlist",Toast.LENGTH_LONG).show() }
+                                        finally { busy = false }
+                                    }
+                                    2 -> AlertDialog.Builder(this@MobileActivity).setTitle("Remover playlist?")
+                                        .setMessage("Esta ação removerá os canais cadastrados nessa lista.")
+                                        .setNegativeButton("Cancelar",null).setPositiveButton("Remover") { _,_ ->
+                                            scope.launch {
+                                                withContext(Dispatchers.IO) { store.deletePlaylist(playlist.id) }
+                                                val remaining = withContext(Dispatchers.IO) { store.playlists() }
+                                                if (remaining.isNotEmpty()) prefs.setActive(remaining.first().id)
+                                                reload(); showPlaylists()
+                                            }
+                                        }.show()
+                                }
+                            }.setNegativeButton("Cancelar",null).show()
+                    }.apply { contentDescription = "Ações da playlist ${playlist.name}"; minWidth = dp(48) })
+                    body.addView(row,LinearLayout.LayoutParams(-1,dp(74)).apply { bottomMargin = dp(8) })
+                }
+            }
+        }
+    }
+    private fun legacyPlaylistsDialog() {
         scope.launch {
             val playlists = withContext(Dispatchers.IO) { store.playlists() }
             val choices = playlists.map { "▶  ${it.name}" } + listOf("＋  Adicionar URL M3U","＋  Importar arquivo local")
