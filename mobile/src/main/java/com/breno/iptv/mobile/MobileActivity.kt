@@ -181,6 +181,8 @@ class MobileActivity : Activity() {
     private fun tune(channel: Channel) {
         current = channel
         videoTitle.text = channel.name
+        if (::compactOverlay.isInitialized) (compactOverlay.getChildAt(0) as? TextView)?.text = channel.name
+        showCompactControls()
         engine.tune(channel)
         adapter.notifyDataSetChanged()
         scope.launch { prefs.setLast(channel.id) }
@@ -456,6 +458,8 @@ class MobileActivity : Activity() {
             }
             holder.name.setTextColor(if (c.id == current?.id) purple else Color.WHITE)
             holder.row.setOnClickListener { tune(c) }
+            holder.row.foreground = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x44B89BFF),null,null)
+            holder.row.background = shape(if (c.id == current?.id) 0xFF332747.toInt() else surface,12)
             holder.row.layoutParams = RecyclerView.LayoutParams(-1,dp(56)).apply { bottomMargin = dp(3) }
         }
         fun submit(next: List<Channel>) {
