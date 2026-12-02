@@ -473,7 +473,13 @@ class MobileActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Importar M3U").setView(edit)
             .setNegativeButton("Cancelar",null).setPositiveButton("Importar") { _,_ ->
                 val url = edit.text.toString().trim()
-                showImportProgress("Baixando e lendo os canais…") { importer.importUrl(url) }
+                showImportProgress("Baixando e lendo os canais…") {
+                    val before = withContext(Dispatchers.IO) { store.playlists().map { it.id }.toSet() }
+                    val count = importer.importUrl(url)
+                    val created = withContext(Dispatchers.IO) { store.playlists().firstOrNull { it.id !in before } }
+                    if (created != null) prefs.setActive(created.id)
+                    count
+                }
             }.show()
     }
     private fun pickLocal() {
@@ -489,7 +495,13 @@ class MobileActivity : Activity() {
             try {
                 val uri = data.data!!
                 try { contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-                showImportProgress("Lendo o arquivo e importando os canais…") { importer.importLocal(uri) }
+                showImportProgress("Lendo o arquivo e importando os canais…") {
+                    val before = withContext(Dispatchers.IO) { store.playlists().map { it.id }.toSet() }
+                    val count = importer.importLocal(uri)
+                    val created = withContext(Dispatchers.IO) { store.playlists().firstOrNull { it.id !in before } }
+                    if (created != null) prefs.setActive(created.id)
+                    count
+                }
             } catch (e: Exception) { Toast.makeText(this@MobileActivity,e.message ?: "Erro ao abrir o arquivo",Toast.LENGTH_LONG).show() }
         }
     }
