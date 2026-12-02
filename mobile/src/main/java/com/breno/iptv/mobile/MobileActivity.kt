@@ -79,6 +79,16 @@ class MobileActivity : Activity() {
     private val surface get() = palette.surface
     private val purple get() = palette.accent
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun withAlpha(color: Int, alpha: Int): Int =
+        (color and 0x00FFFFFF) or (alpha shl 24)
+
+    private fun blendColor(base: Int, overlay: Int, fraction: Float): Int {
+        val f = fraction.coerceIn(0f, 1f)
+        val r = (Color.red(base) * (1f - f) + Color.red(overlay) * f).toInt()
+        val g = (Color.green(base) * (1f - f) + Color.green(overlay) * f).toInt()
+        val b = (Color.blue(base) * (1f - f) + Color.blue(overlay) * f).toInt()
+        return Color.rgb(r, g, b)
+    }
     private fun shape(color: Int, radius: Int = 18) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     private fun text(label: String, size: Float = 16f, color: Int = Color.WHITE) = TextView(this).apply {
         text = label; textSize = size; setTextColor(if (color == Color.WHITE) palette.text else color); gravity = Gravity.CENTER_VERTICAL
