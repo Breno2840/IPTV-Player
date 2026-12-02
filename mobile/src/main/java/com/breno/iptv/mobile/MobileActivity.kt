@@ -65,17 +65,23 @@ class MobileActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var hideControls: Runnable? = null
     private var fullscreenExit: View? = null
-    private val bg = Color.rgb(15, 13, 23)
-    private val surface = Color.rgb(32, 29, 44)
-    private val purple by lazy {
-        if (Build.VERSION.SDK_INT >= 31 && DynamicColors.isDynamicColorAvailable()) {
-            try { getColor(android.R.color.system_accent1_200) } catch (_: Exception) { Color.rgb(174,146,255) }
-        } else Color.rgb(174,146,255)
-    }
+    private data class AppPalette(val name: String, val bg: Int, val surface: Int, val accent: Int, val text: Int, val muted: Int)
+    private val palettes = listOf(
+        AppPalette("Violeta", Color.rgb(15,13,23), Color.rgb(32,29,44), Color.rgb(255,202,112), Color.WHITE, 0xFFBEB8CD.toInt()),
+        AppPalette("Oceano", Color.rgb(8,17,29), Color.rgb(22,37,55), Color.rgb(92,190,255), Color.WHITE, 0xFFB4C8DA.toInt()),
+        AppPalette("Esmeralda", Color.rgb(9,20,18), Color.rgb(25,43,38), Color.rgb(105,218,169), Color.WHITE, 0xFFB5CEC3.toInt()),
+        AppPalette("Âmbar", Color.rgb(25,16,10), Color.rgb(48,34,24), Color.rgb(255,183,91), Color.WHITE, 0xFFD8C1A8.toInt()),
+        AppPalette("Rosa", Color.rgb(25,12,22), Color.rgb(47,27,43), Color.rgb(255,143,190), Color.WHITE, 0xFFD9B9CC.toInt())
+    )
+    private var paletteIndex = 0
+    private val palette get() = palettes[paletteIndex.coerceIn(palettes.indices)]
+    private val bg get() = palette.bg
+    private val surface get() = palette.surface
+    private val purple get() = palette.accent
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun shape(color: Int, radius: Int = 18) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     private fun text(label: String, size: Float = 16f, color: Int = Color.WHITE) = TextView(this).apply {
-        text = label; textSize = size; setTextColor(color); gravity = Gravity.CENTER_VERTICAL
+        text = label; textSize = size; setTextColor(if (color == Color.WHITE) palette.text else color); gravity = Gravity.CENTER_VERTICAL
     }
     private fun button(label: String, click: () -> Unit) = TextView(this).apply {
         text = label; textSize = 15f; setTextColor(purple); gravity = Gravity.CENTER
@@ -116,7 +122,10 @@ class MobileActivity : Activity() {
                 if (width > 0 && bottom - top != desired) view.layoutParams = view.layoutParams.apply { height = desired }
             }
         }
-        video = PlayerView(this).apply { useController = false; keepScreenOn = true }
+        video = PlayerView(this).apply {
+            useController = false
+            keepScreenOn = getSharedPreferences("mobile_ui", MODE_PRIVATE).getBoolean("keep_screen_on", true)
+        }
         videoFrame.addView(video,FrameLayout.LayoutParams(-1,-1))
         engine = PlaybackEngine(this,video)
         compactOverlay = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12),dp(5),dp(10),dp(5)); setBackgroundColor(0x99000000.toInt()) }
@@ -176,7 +185,7 @@ class MobileActivity : Activity() {
         val groups = listOf("Todos","Favoritos") + channels.mapNotNull { it.group?.trim()?.takeIf(String::isNotBlank) }.distinct().sorted()
         for (group in groups) {
             val selected = selectedGroup == group
-            val chip = text(group,14f,if (selected) bg else Color.WHITE).apply {
+            val chip = text(group,14f,if (selected) bg else palette.text).apply {
                 background = shape(if (selected) purple else surface,22)
                 gravity = Gravity.CENTER
                 setPadding(dp(18),dp(9),dp(18),dp(9))
@@ -307,15 +316,44 @@ class MobileActivity : Activity() {
     private fun showSettingsPage() {
         openPage("Configurações") { body ->
             body.addView(text("Aparência",17f,purple).apply { setPadding(0,dp(12),0,dp(12)) })
-            body.addView(text("Tema escuro ativo",15f),LinearLayout.LayoutParams(-1,dp(42)))
-            body.addView(text(if (Build.VERSION.SDK_INT >= 31 && DynamicColors.isDynamicColorAvailable()) "Destaque com cores dinâmicas do sistema" else "Destaque violeta padrão",14f,0xFFBEB8CD.toInt()))
+            pageAction(body, "Tema: ${palette.name}  ·  Alterar") { showThemePicker() }
+            body.addView(text("O tema altera o fundo, cartões, botões e cores de destaque.",13f,palette.muted))
             body.addView(text("Reprodução",17f,purple).apply { setPadding(0,dp(24),0,dp(12)) })
-            body.addView(text("Motor: Media3 ExoPlayer · vídeo 16:9",14f))
+            val keepScreen = Switch(this).apply {
+                text = "Manter tela ligada durante reprodução"
+                setTextColor(palette.text)
+                isChecked = getSharedPreferences("mobile_ui", MODE_PRIVATE).getBoolean("keep_screen_on", true)
+                setOnCheckedChangeListener { _, checked ->
+                    getSharedPreferences("mobile_ui", MODE_PRIVATE).edit().putBoolean("keep_screen_on", checked).apply()
+                    if (::video.isInitialized) video.keepScreenOn = checked
+                }
+            }
+            body.addView(keepScreen, LinearLayout.LayoutParams(-1,dp(52)))
+            body.addView(text("Motor: Media3 ExoPlayer · vídeo 16:9",13f,palette.muted))
             body.addView(text("Playlists",17f,purple).apply { setPadding(0,dp(24),0,dp(12)) })
             pageAction(body,"Gerenciar playlists") { showPlaylists() }
-            body.addView(text("Sobre",17f,purple).apply { setPadding(0,dp(20),0,dp(12)) })
+            body.addView(text("Sobre",17f,purple).apply { setPadding(0,dp(24),0,dp(12)) })
+            pageAction(body,"Sobre e créditos") { showAboutPage() }
+        }
+    }
+    private fun showThemePicker() {
+        val names = palettes.mapIndexed { index, item -> if (index == paletteIndex) "✓  ${item.name} (atual)" else item.name }
+        AlertDialog.Builder(this).setTitle("Escolher tema")
+            .setItems(names.toTypedArray()) { _, which ->
+                paletteIndex = which
+                getSharedPreferences("mobile_ui", MODE_PRIVATE).edit().putInt("theme_index", which).apply()
+                recreate()
+            }.setNegativeButton("Cancelar", null).show()
+    }
+    private fun showAboutPage() {
+        openPage("Sobre e créditos") { body ->
             val version = try { packageManager.getPackageInfo(packageName,0).versionName } catch (_: Exception) { "desconhecida" }
-            body.addView(text("IPTV Player Mobile · versão $version",14f))
+            body.addView(text("IPTV Player",22f,palette.text).apply { setTypeface(null,Typeface.BOLD); setPadding(0,dp(12),0,dp(8)) })
+            body.addView(text("Versão $version",14f,palette.muted))
+            body.addView(text("Desenvolvido por Breno2840",15f).apply { setPadding(0,dp(22),0,dp(8)) })
+            body.addView(text("Aplicativo nativo para Android, com interface em Kotlin e reprodução de mídia usando AndroidX Media3 ExoPlayer.",14f,palette.muted))
+            body.addView(text("Créditos",17f,purple).apply { setPadding(0,dp(24),0,dp(10)) })
+            body.addView(text("• Android e AndroidX\n• AndroidX Media3 ExoPlayer\n• Kotlin\n• Glide para carregamento de logos\n• Material Components",14f,palette.text))
         }
     }
     private fun showPlaylists() {
@@ -403,19 +441,39 @@ class MobileActivity : Activity() {
                 }.setNegativeButton("Fechar",null).show()
         }
     }
+    private fun showImportProgress(message: String, task: suspend () -> Int) {
+        if (busy) return
+        busy = true
+        val progress = ProgressBar(this).apply { isIndeterminate = true }
+        val container = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(24),dp(18),dp(24),dp(18))
+            addView(progress, LinearLayout.LayoutParams(dp(36),dp(36)))
+            addView(text(message,14f,palette.text), LinearLayout.LayoutParams(0,dp(52),1f).apply { leftMargin = dp(18) })
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Importando playlist").setView(container).setCancelable(false).create()
+        dialog.show()
+        scope.launch {
+            try {
+                val count = task()
+                reload()
+                closePage()
+                Toast.makeText(this@MobileActivity,"Playlist adicionada com sucesso: $count canais.",Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(this@MobileActivity,e.message ?: "Não foi possível importar a playlist.",Toast.LENGTH_LONG).show()
+            } finally {
+                busy = false
+                dialog.dismiss()
+            }
+        }
+    }
     private fun inputUrl() {
         val edit = EditText(this).apply { hint = "https://servidor/lista.m3u"; setSingleLine(true) }
         AlertDialog.Builder(this).setTitle("Importar M3U").setView(edit)
             .setNegativeButton("Cancelar",null).setPositiveButton("Importar") { _,_ ->
-                scope.launch {
-                    try {
-                        val before = withContext(Dispatchers.IO) { store.playlists().map { it.id }.toSet() }
-                        importer.importUrl(edit.text.toString().trim())
-                        val created = withContext(Dispatchers.IO) { store.playlists().firstOrNull { it.id !in before } }
-                        if (created != null) prefs.setActive(created.id)
-                        reload()
-                    } catch (e: Exception) { Toast.makeText(this@MobileActivity,e.message ?: "Erro na importação",Toast.LENGTH_LONG).show() }
-                }
+                val url = edit.text.toString().trim()
+                showImportProgress("Baixando e lendo os canais…") { importer.importUrl(url) }
             }.show()
     }
     private fun pickLocal() {
@@ -431,12 +489,8 @@ class MobileActivity : Activity() {
             try {
                 val uri = data.data!!
                 try { contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-                val before = withContext(Dispatchers.IO) { store.playlists().map { it.id }.toSet() }
-                importer.importLocal(uri)
-                val created = withContext(Dispatchers.IO) { store.playlists().firstOrNull { it.id !in before } }
-                if (created != null) prefs.setActive(created.id)
-                reload()
-            } catch (e: Exception) { Toast.makeText(this@MobileActivity,e.message ?: "Erro na importação",Toast.LENGTH_LONG).show() }
+                showImportProgress("Lendo o arquivo e importando os canais…") { importer.importLocal(uri) }
+            } catch (e: Exception) { Toast.makeText(this@MobileActivity,e.message ?: "Erro ao abrir o arquivo",Toast.LENGTH_LONG).show() }
         }
     }
     private inner class ChannelAdapter : RecyclerView.Adapter<ChannelAdapter.Holder>() {
@@ -480,10 +534,10 @@ class MobileActivity : Activity() {
                 filterChannels()
                 notifyDataSetChanged()
             }
-            holder.name.setTextColor(if (c.id == current?.id) purple else Color.WHITE)
+            holder.name.setTextColor(if (c.id == current?.id) purple else palette.text)
             holder.row.setOnClickListener { tune(c) }
-            holder.row.foreground = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x44B89BFF),null,null)
-            holder.row.background = shape(if (c.id == current?.id) 0xFF332747.toInt() else surface,12)
+            holder.row.foreground = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(withAlpha(purple, 0x44)),null,null)
+            holder.row.background = shape(if (c.id == current?.id) blendColor(surface, purple, 0.18f) else surface,12)
             holder.row.layoutParams = RecyclerView.LayoutParams(-1,dp(56)).apply { bottomMargin = dp(3) }
         }
         fun submit(next: List<Channel>) {
