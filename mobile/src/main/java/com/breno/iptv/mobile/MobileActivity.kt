@@ -109,6 +109,7 @@ class MobileActivity : Activity() {
             window.isNavigationBarContrastEnforced = false
         }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        paletteIndex = getSharedPreferences("mobile_ui", MODE_PRIVATE).getInt("theme_index", 0).coerceIn(palettes.indices)
         importer = PlaylistImporter(this, store)
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -150,7 +151,7 @@ class MobileActivity : Activity() {
         controls.addView(videoTitle,LinearLayout.LayoutParams(-1,dp(30)))
         root.addView(controls)
         search = EditText(this).apply {
-            hint = "⌕  Buscar canais"; setHintTextColor(0xFFAAA5B9.toInt()); setTextColor(Color.WHITE)
+            hint = "⌕  Buscar canais"; setHintTextColor(palette.muted); setTextColor(palette.text)
             textSize = 15f; setSingleLine(true); background = shape(surface)
             setPadding(dp(16),0,dp(16),0)
         }
@@ -170,7 +171,7 @@ class MobileActivity : Activity() {
         list.adapter = adapter
         val listContainer = FrameLayout(this)
         listContainer.addView(list,FrameLayout.LayoutParams(-1,-1))
-        emptyMessage = text("Adicione uma playlist para começar",15f,0xFFBEB8CD.toInt()).apply { gravity = Gravity.CENTER; visibility = View.GONE; setPadding(dp(24),dp(12),dp(24),dp(12)) }
+        emptyMessage = text("Adicione uma playlist para começar",15f,palette.muted).apply { gravity = Gravity.CENTER; visibility = View.GONE; setPadding(dp(24),dp(12),dp(24),dp(12)) }
         listContainer.addView(emptyMessage,FrameLayout.LayoutParams(-1,-1))
         root.addView(listContainer,LinearLayout.LayoutParams(-1,0,1f))
         search.addTextChangedListener(object: android.text.TextWatcher {
@@ -323,47 +324,135 @@ class MobileActivity : Activity() {
             setPadding(dp(18),dp(12),dp(18),dp(12))
         },LinearLayout.LayoutParams(-1,dp(52)).apply { bottomMargin = dp(8) })
     }
+    private fun sectionTitle(body: LinearLayout, label: String) {
+        body.addView(text(label, 13f, palette.muted).apply {
+            setTypeface(null, Typeface.BOLD); letterSpacing = 0.08f
+            setPadding(dp(2), dp(22), 0, dp(10))
+        })
+    }
     private fun showSettingsPage() {
         openPage("Configurações") { body ->
-            body.addView(text("Aparência",17f,purple).apply { setPadding(0,dp(12),0,dp(12)) })
-            pageAction(body, "Tema: ${palette.name}  ·  Alterar") { showThemePicker() }
-            body.addView(text("O tema altera o fundo, cartões, botões e cores de destaque.",13f,palette.muted))
-            body.addView(text("Reprodução",17f,purple).apply { setPadding(0,dp(24),0,dp(12)) })
+            sectionTitle(body, "PERSONALIZAÇÃO")
+            pageAction(body, "Aparência · \${palette.name}") { showThemePicker() }
+            body.addView(text("Escolha uma paleta para toda a interface.", 13f, palette.muted))
+            sectionTitle(body, "REPRODUÇÃO")
             val keepScreen = Switch(this).apply {
-                text = "Manter tela ligada durante reprodução"
-                setTextColor(palette.text)
+                text = "Manter tela ligada durante reprodução"; setTextColor(palette.text)
+                buttonTintList = android.content.res.ColorStateList.valueOf(palette.accent)
                 isChecked = getSharedPreferences("mobile_ui", MODE_PRIVATE).getBoolean("keep_screen_on", true)
                 setOnCheckedChangeListener { _, checked ->
                     getSharedPreferences("mobile_ui", MODE_PRIVATE).edit().putBoolean("keep_screen_on", checked).apply()
                     if (::video.isInitialized) video.keepScreenOn = checked
                 }
             }
-            body.addView(keepScreen, LinearLayout.LayoutParams(-1,dp(52)))
-            body.addView(text("Motor: Media3 ExoPlayer · vídeo 16:9",13f,palette.muted))
-            body.addView(text("Playlists",17f,purple).apply { setPadding(0,dp(24),0,dp(12)) })
-            pageAction(body,"Gerenciar playlists") { showPlaylists() }
-            body.addView(text("Sobre",17f,purple).apply { setPadding(0,dp(24),0,dp(12)) })
-            pageAction(body,"Sobre e créditos") { showAboutPage() }
+            body.addView(keepScreen, LinearLayout.LayoutParams(-1, dp(54)))
+            body.addView(text("Media3 ExoPlayer · proporção de vídeo 16:9", 13f, palette.muted))
+            sectionTitle(body, "CONTEÚDO")
+            pageAction(body, "Gerenciar playlists") { showPlaylists() }
+            sectionTitle(body, "INFORMAÇÕES")
+            pageAction(body, "Sobre o aplicativo") { showAboutPage() }
+            pageAction(body, "Licenças de código aberto") { showLicensesPage() }
         }
     }
     private fun showThemePicker() {
-        val names = palettes.mapIndexed { index, item -> if (index == paletteIndex) "✓  ${item.name} (atual)" else item.name }
-        AlertDialog.Builder(this).setTitle("Escolher tema")
-            .setItems(names.toTypedArray()) { _, which ->
-                paletteIndex = which
-                getSharedPreferences("mobile_ui", MODE_PRIVATE).edit().putInt("theme_index", which).apply()
-                recreate()
-            }.setNegativeButton("Cancelar", null).show()
+        openPage("Aparência") { body ->
+            body.addView(text("Escolha seu tema", 20f, palette.text).apply {
+                setTypeface(null, Typeface.BOLD); setPadding(0, dp(8), 0, dp(4))
+            })
+            body.addView(text("A mudança é aplicada imediatamente em toda a interface.", 13f, palette.muted)
+                .apply { setPadding(0, 0, 0, dp(18)) })
+            palettes.forEachIndexed { index, item ->
+                val selected = index == paletteIndex
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                    background = GradientDrawable().apply {
+                        setColor(item.surface); cornerRadius = dp(18).toFloat()
+                        setStroke(dp(if (selected) 2 else 1), if (selected) item.accent else withAlpha(item.muted, 75))
+                    }
+                    isClickable = true; isFocusable = true
+                    setOnClickListener {
+                        paletteIndex = index
+                        getSharedPreferences("mobile_ui", MODE_PRIVATE).edit().putInt("theme_index", index).apply()
+                        closePage(); recreate()
+                    }
+                }
+                val preview = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                    setPadding(dp(7), dp(5), dp(7), dp(5)); background = shape(item.bg, 12)
+                }
+                preview.addView(View(this).apply { background = shape(item.accent, 8) },
+                    LinearLayout.LayoutParams(dp(42), dp(8)).apply { bottomMargin = dp(5) })
+                preview.addView(View(this).apply { background = shape(item.muted, 8) },
+                    LinearLayout.LayoutParams(dp(28), dp(5)))
+                card.addView(preview, LinearLayout.LayoutParams(dp(58), dp(48)))
+                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
+                labels.addView(text(item.name, 16f, item.text).apply { setTypeface(null, Typeface.BOLD) })
+                labels.addView(text(if (selected) "Tema atual" else "Fundo · superfície · destaque", 12f, item.muted))
+                card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+                card.addView(text(if (selected) "✓" else "›", 22f, item.accent))
+                body.addView(card, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(10) })
+            }
+        }
     }
     private fun showAboutPage() {
-        openPage("Sobre e créditos") { body ->
-            val version = try { packageManager.getPackageInfo(packageName,0).versionName } catch (_: Exception) { "desconhecida" }
-            body.addView(text("IPTV Player",22f,palette.text).apply { setTypeface(null,Typeface.BOLD); setPadding(0,dp(12),0,dp(8)) })
-            body.addView(text("Versão $version",14f,palette.muted))
-            body.addView(text("Desenvolvido por Breno2840",15f).apply { setPadding(0,dp(22),0,dp(8)) })
-            body.addView(text("Aplicativo nativo para Android, com interface em Kotlin e reprodução de mídia usando AndroidX Media3 ExoPlayer.",14f,palette.muted))
-            body.addView(text("Créditos",17f,purple).apply { setPadding(0,dp(24),0,dp(10)) })
-            body.addView(text("• Android e AndroidX\n• AndroidX Media3 ExoPlayer\n• Kotlin\n• Glide para carregamento de logos\n• Material Components",14f,palette.text))
+        openPage("Sobre") { body ->
+            val version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "desconhecida" }
+                catch (_: Exception) { "desconhecida" }
+            body.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(20), dp(28), dp(20), dp(28)); background = shape(surface, 22)
+                addView(text("IPTV Player", 25f, palette.text).apply {
+                    setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+                })
+                addView(text("Versão $version", 14f, palette.muted).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(7), 0, 0)
+                })
+            }, LinearLayout.LayoutParams(-1, dp(132)).apply { bottomMargin = dp(18) })
+            sectionTitle(body, "DESENVOLVIMENTO")
+            body.addView(text("Desenvolvido por Breno2840", 16f, palette.text))
+            body.addView(text("Aplicativo nativo para Android, desenvolvido em Kotlin. A reprodução de mídia utiliza AndroidX Media3 ExoPlayer.", 14f, palette.muted)
+                .apply { setPadding(0, dp(8), 0, 0) })
+            sectionTitle(body, "CRÉDITOS")
+            body.addView(text("Kotlin · AndroidX · AndroidX Media3 · Glide · Material Components", 14f, palette.text))
+            sectionTitle(body, "TRANSPARÊNCIA")
+            pageAction(body, "Ver licenças de código aberto") { showLicensesPage() }
+        }
+    }
+    private fun showLicensesPage() {
+        data class LibraryLicense(val name: String, val version: String, val license: String, val url: String)
+        val libraries = listOf(
+            LibraryLicense("AndroidX Core", "1.15.0", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+            LibraryLicense("AndroidX Activity", "1.9.3", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+            LibraryLicense("AndroidX RecyclerView", "1.3.2", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+            LibraryLicense("AndroidX Lifecycle", "2.8.7", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+            LibraryLicense("AndroidX DataStore", "1.1.1", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+            LibraryLicense("AndroidX Media3 (ExoPlayer, HLS e UI)", "1.5.1", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+            LibraryLicense("Kotlin", "2.0.21", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+            LibraryLicense("Kotlin Coroutines", "1.9.0", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+            LibraryLicense("Material Components", "1.12.0", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+            LibraryLicense("Glide", "4.16.0", "BSD 2-Clause License", "https://github.com/bumptech/glide/blob/master/LICENSE"),
+            LibraryLicense("JUnit (testes)", "4.13.2", "Eclipse Public License 1.0", "https://www.eclipse.org/legal/epl-v10.html")
+        )
+        openPage("Licenças de código aberto") { body ->
+            body.addView(text("Este aplicativo utiliza bibliotecas de código aberto. Consulte os componentes, versões e respectivas licenças abaixo.", 14f, palette.muted)
+                .apply { setPadding(0, dp(6), 0, dp(16)) })
+            libraries.forEach { lib ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
+                    background = shape(surface, 14)
+                }
+                card.addView(text(lib.name, 15f, palette.text).apply { setTypeface(null, Typeface.BOLD) })
+                card.addView(text("Versão \${lib.version} · \${lib.license}", 12f, palette.muted)
+                    .apply { setPadding(0, dp(4), 0, dp(8)) })
+                card.addView(button("Consultar texto da licença ↗") {
+                    try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(lib.url))) }
+                    catch (_: Exception) { Toast.makeText(this, "Não foi possível abrir o link.", Toast.LENGTH_SHORT).show() }
+                }.apply { gravity = Gravity.CENTER_VERTICAL; setTextSize(13f) })
+                body.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+            }
+            body.addView(text("Dependências transitivas adicionais também podem conter seus próprios avisos de licença.", 12f, palette.muted)
+                .apply { setPadding(0, dp(8), 0, dp(18)) })
         }
     }
     private fun showPlaylists() {
