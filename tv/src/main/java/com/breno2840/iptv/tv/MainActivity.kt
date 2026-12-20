@@ -38,6 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.runtime.DisposableEffect
+import com.breno2840.iptv.core.model.PlaylistEntry
+import com.breno2840.iptv.player.IptvPlayerEngine
+import com.breno2840.iptv.player.IptvPlayerSurface
 import com.breno2840.iptv.core.playlist.M3uSourceRepository
 import com.breno2840.iptv.core.storage.IptvSourceStore
 import kotlinx.coroutines.launch
@@ -63,6 +68,31 @@ private fun TvHome() {
     var pendingHttpUrl by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
+    var selectedEntry by remember { mutableStateOf<PlaylistEntry?>(null) }
+    var pendingHttpStream by remember { mutableStateOf<PlaylistEntry?>(null) }
+    var showStreamHttpWarning by remember { mutableStateOf(false) }
+    val playerEngine = remember(context) { IptvPlayerEngine(context) }
+
+    DisposableEffect(playerEngine) {
+        playerEngine.onPlaybackError = { message -> playbackError = message }
+        onDispose { playerEngine.release() }
+    }
+
+    fun startPlayback(entry: PlaylistEntry, allowHttp: Boolean = false) {
+        if (entry.streamUrl.startsWith("http://", ignoreCase = true) && !allowHttp) {
+            pendingHttpStream = entry
+            showStreamHttpWarning = true
+            return
+        }
+        playbackError = null
+        try {
+            playerEngine.play(entry.streamUrl)
+            selectedEntry = entry
+        } catch (error: Exception) {
+            playbackError = error.message ?: "Não foi possível iniciar a reprodução."
+        }
+    }
 
     fun importRemote(value: String, allowHttp: Boolean) {
         scope.launch {
@@ -186,8 +216,10 @@ private fun TvHome() {
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        snapshot.entries.take(4).forEach { entry ->
-                                            Text(entry.name, style = MaterialTheme.typography.bodyLarge)
+                                        snapshot.entries.forEach { entry ->
+                                            TextButton(onClick = { startPlayback(entry) }) {
+                                                Text(entry.name, style = MaterialTheme.typography.bodyLarge)
+                                            }
                                         }
                                         if (snapshot.entries.size > 4) {
                                             Text(
@@ -207,6 +239,63 @@ private fun TvHome() {
                     }
                 }
                 Spacer(modifier = Modifier.height(1.dp))
+            }
+        }
+    }
+
+    if (showStreamHttpWarning) {
+        AlertDialog(
+            onDismissRequest = { showStreamHttpWarning = false; pendingHttpStream = null },
+            title = { Text("Transmissão sem criptografia") },
+            text = {
+                Text("Este canal usa HTTP. O fluxo pode ser interceptado ou modificado na rede. Deseja reproduzir mesmo assim?")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingHttpStream?.let { startPlayback(it, allowHttp = true) }
+                    pendingHttpStream = null
+                    showStreamHttpWarning = false
+                }) { Text("Aceitar e reproduzir") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pendingHttpStream = null
+                    showStreamHttpWarning = false
+                }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    selectedEntry?.let { entry ->
+        Dialog(onDismissRequest = {
+            playerEngine.pause()
+            selectedEntry = null
+        }) {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(entry.name, style = MaterialTheme.typography.titleLarge)
+                    IptvPlayerSurface(
+                        engine = playerEngine,
+                        modifier = Modifier.fillMaxWidth().height(300.dp)
+                    )
+                    playbackError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { playerEngine.pause() }) { Text("Pausar") }
+                        Button(onClick = { playerEngine.resume() }) { Text("Continuar") }
+                        TextButton(onClick = {
+                            playerEngine.pause()
+                            selectedEntry = null
+                        }) { Text("Fechar") }
+                    }
+                }
             }
         }
     }
