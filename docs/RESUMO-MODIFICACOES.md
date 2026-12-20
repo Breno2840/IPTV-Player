@@ -49,6 +49,13 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - A opção manual deve permitir retornar ao modo automático/desativado.
 - Mobile e TV devem compartilhar domínio, fontes de dados e reprodução sempre que possível, mantendo experiências visuais adaptadas ao dispositivo.
 
+### Comportamento e apresentação do modo TV
+
+- Depois que houver uma fonte configurada e um canal assistido anteriormente, iniciar diretamente a reprodução do último canal ao abrir o aplicativo.
+- O botão Menu do controle remoto abre as configurações durante a reprodução.
+- Se as configurações ficarem 20 segundos sem qualquer comando/interação, fechá-las automaticamente e retornar à reprodução.
+- Ao sintonizar/abrir um canal, exibir apenas o nome do canal em uma identificação discreta e profissional. Não exibir logotipo, banner ou elementos decorativos desnecessários.
+
 ## Situação funcional
 
 | Área | Situação |
@@ -58,9 +65,9 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 | Aplicativo mobile | Tela provisória |
 | Aplicativo Android TV | Tela provisória |
 | Dependências Media3 | Declaradas |
-| M3U como primeiro padrão de integração | Prioridade definida; não implementado |
-| Arquivo M3U local | Requisito definido; não implementado |
-| URL M3U remota | Requisito definido; não implementado |
+| M3U como primeiro padrão de integração | Modelos e parser compartilhados implementados; importação/UI pendente |
+| Arquivo M3U local | Requisito definido; SAF/importação ainda pendente |
+| URL M3U remota | Loader HTTP(S) implementado; integração de tela/persistência pendente |
 | Login/senha (Xtream Codes) | Integração posterior; não implementada |
 | Detecção automática de Android TV | Requisito definido; não implementado |
 | Ativação manual do Modo Android TV nas configurações | Requisito definido; não implementado |
@@ -70,6 +77,15 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 | Temas e personalização | Não implementados |
 | Sobre, créditos e licenças | Não implementados |
 | Teste real de compilação | Ainda não confirmado |
+
+## Implementação — base compartilhada M3U
+
+- Criado `core/.../model/IptvSource.kt` com os modelos `IptvSource`, `SourceType` e `PlaylistEntry`.
+- Criado `core/.../playlist/M3uParser.kt` para interpretar `#EXTINF`, nome do canal, atributos `tvg-*`, grupos (`group-title`/`tvg-group` e `#EXTGRP`) e URL do stream. Metadados opcionais são preservados, mas não são obrigatórios.
+- Criado `core/.../playlist/M3uLoader.kt` para carregar playlists remotas HTTP/HTTPS com timeouts, redirecionamentos e validação de status HTTP.
+- IDs dos itens são estáveis por conteúdo (SHA-256 truncado), permitindo futura persistência/favoritos sem depender da posição na lista.
+- A camada comum não presume que cada entrada M3U seja filme/série; classificação avançada depende de metadados confiáveis do provedor.
+- Esta etapa ainda não inclui tela de importação SAF, armazenamento persistente, reprodução ou interface TV funcional.
 
 ## Diretrizes de implementação
 
@@ -87,13 +103,13 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 
 ## Próximas etapas planejadas
 
-1. Definir e implementar o modelo de dados compartilhado para fontes IPTV e itens de conteúdo.
-2. Implementar parser M3U e importação de arquivo local.
-3. Implementar carregamento e atualização de playlist por URL M3U.
+1. Integrar o parser compartilhado à interface e persistir as fontes e itens.
+2. Implementar importação de arquivo local com Storage Access Framework e permissão persistente de leitura.
+3. Integrar a entrada e atualização de playlist por URL M3U à interface.
 4. Após concluir a base M3U, implementar integração de login/senha com API Xtream Codes compatível, com armazenamento seguro das credenciais.
 5. Implementar persistência local das fontes e recuperação após reiniciar o app.
 6. Implementar detecção automática de TV e preferência manual de Modo Android TV nas configurações.
-7. Construir as experiências mobile e TV sobre a mesma camada de domínio.
+7. Construir as experiências mobile e TV sobre a mesma camada de domínio, incluindo retomada do último canal, menu de configurações com timeout de 20 segundos e identificação minimalista do canal.
 8. Integrar reprodução com Media3.
 9. Adicionar recursos como favoritos, busca, histórico e EPG quando disponível.
 10. Finalizar temas, tela Sobre, créditos e licenças.
@@ -103,4 +119,4 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 
 - A estrutura e os arquivos de configuração foram inspecionados no GitHub.
 - O workflow de CI existe, mas **não há confirmação de build bem-sucedido nesta etapa**.
-- Nesta atualização, a prioridade foi corrigida: **M3U é o primeiro padrão de integração** (arquivo local e URL); Xtream Codes fica para uma etapa posterior. Nenhum código funcional foi alterado.
+- Nesta etapa foram adicionados os modelos compartilhados de fonte/entrada, parser M3U e loader HTTP(S). Xtream Codes permanece posterior. Os comportamentos da TV solicitados foram registrados como requisitos. **Build ainda não validado**; não há confirmação de execução do Gradle nesta etapa.
