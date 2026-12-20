@@ -271,3 +271,15 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Arquivos alterados: tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt e este documento.
 - Áreas preservadas: APK Mobile, engine Media3, armazenamento criptografado, parser/importação M3U, política HTTP/HTTPS, retomada do último canal, salto apenas de canais comprovadamente indisponíveis e controles da reprodução em tela cheia.
 - **Validação:** alteração enviada à branch feature/kotlin-native; aguardando GitHub Actions para confirmar testes e compilação dos módulos core, player, mobile e tv.
+
+
+## Primeira reorganização da experiência mobile
+
+- Removida do APK Mobile a opção **Forçar Modo Android TV**. O aplicativo de celular não deve expor um controle que apenas amplia espaçamentos e tipografia; a experiência dedicada para controle remoto permanece no APK Android TV separado.
+- A tela inicial mobile agora é focada na biblioteca de fontes: importação de arquivo M3U, adição por URL, quantidade de fontes, identificação da origem e remoção.
+- Cada fonte abre uma tela própria de canais. A lista é apresentada em uma LazyColumn, com busca por nome, grupo quando disponível e seleção por toque para iniciar a reprodução.
+- Adicionado retorno pela interface e pelo botão Voltar do Android para sair da lista de canais e retornar à biblioteca.
+- A política de HTTP/HTTPS, avisos de consentimento, persistência criptografada, parser, engine Media3 e APK Android TV não foram alterados.
+- Arquivo alterado: `mobile/src/main/java/com/breno2840/iptv/mobile/MainActivity.kt` e este documento.
+- Esta é a primeira etapa da revisão visual mobile; configurações completas, tela Sobre/licenças e refinamento visual adicional permanecem para etapas posteriores.
+- **Validação:** aguardando GitHub Actions para executar os testes do core e compilar os módulos core, player, mobile e tv.
