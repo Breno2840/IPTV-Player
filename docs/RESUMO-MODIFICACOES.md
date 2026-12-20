@@ -218,3 +218,12 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Arquivos alterados: core/src/main/java/com/breno2840/iptv/core/storage/TvPlaybackStore.kt, player/src/main/java/com/breno2840/iptv/player/IptvPlayerEngine.kt, tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt e este documento.
 - Áreas preservadas: armazenamento criptografado das playlists e credenciais, parser M3U, importação local/remota, política HTTP/HTTPS, APK Mobile e experiência Mobile. A preferência e a automação são exclusivas da Android TV.
 - **Validação:** aguardando o GitHub Actions executar os testes do core e compilar os módulos core, player, mobile e tv. A classificação de indisponibilidade ainda precisa ser validada em reprodução real com diferentes respostas de servidor.
+
+
+## Correção de compilação — callback de indisponibilidade Media3
+
+- Corrigido o erro `Cannot access class androidx.media3.common.PlaybackException` na compilação de `:tv:compileDebugKotlin`.
+- A classificação de respostas HTTP que indicam indisponibilidade (401, 403, 404 e 410) agora acontece internamente em `IptvPlayerEngine`. O módulo `player` expõe ao aplicativo somente um callback sem parâmetros (`onPlaybackUnavailable`), sem vazar o tipo interno do Media3 para os módulos consumidores.
+- O módulo TV continua responsável pela política de pular canais, mas não precisa importar nem acessar classes Media3 diretamente para decidir quando avançar.
+- Arquivos alterados: `player/src/main/java/com/breno2840/iptv/player/IptvPlayerEngine.kt`, `tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt` e este documento.
+- A lógica de não pular por buffering, travamentos, timeout ou falhas genéricas permanece preservada. A compilação completa está sendo revalidada pelo GitHub Actions.
