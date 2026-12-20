@@ -22,7 +22,7 @@ class M3uSourceRepository(
 
     suspend fun importLocal(uri: Uri, displayName: String): SourceSnapshot =
         withContext(Dispatchers.IO) {
-            val entries = resolver.openInputStream(uri)?.use(M3uParser::parse)
+            val entries = resolver.openInputStream(uri)?.use { stream -> M3uParser.parse(stream) }
                 ?: error("Não foi possível abrir o arquivo selecionado.")
             require(entries.isNotEmpty()) { "O arquivo não contém canais M3U válidos." }
 
