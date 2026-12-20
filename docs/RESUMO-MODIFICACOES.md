@@ -290,3 +290,14 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - O APK Mobile agora utiliza as cores dinâmicas do sistema em dispositivos Android 12 ou superior, respeitando a paleta escolhida pelo usuário no Android.
 - Em versões anteriores, aplica uma paleta própria discreta em tons naturais, com variações para tema claro e escuro.
 - O tema foi aplicado à biblioteca e à navegação de canais sem alterar a camada de reprodução ou a interface dedicada da TV.
+
+
+## Introdução de primeira execução no Mobile
+
+- Adicionada uma apresentação inicial em três etapas, com identidade visual própria, ilustração vetorial nativa, indicador de progresso e ações fixas na parte inferior: **Avançar**, **Voltar**, **Pular** e **Começar**.
+- A introdução explica o propósito do aplicativo, como adicionar playlists M3U locais ou remotas e como localizar/reproduzir canais. Também deixa explícito que o aplicativo não fornece canais; o usuário adiciona suas próprias fontes.
+- A conclusão é salva localmente e a apresentação não reaparece nas próximas aberturas. O usuário pode pular a introdução a qualquer momento; o botão Voltar do Android navega entre as etapas.
+- A implementação usa componentes nativos do Jetpack Compose e uma ilustração desenhada em Canvas, sem imagens externas ou bibliotecas adicionais.
+- Arquivos alterados: `mobile/src/main/java/com/breno2840/iptv/mobile/MainActivity.kt` e este documento.
+- Áreas preservadas: APK Android TV (trabalho pausado), parser/importação M3U, armazenamento criptografado das fontes, política HTTP/HTTPS, engine Media3 e reprodução.
+- **Validação:** aguardando GitHub Actions para confirmar a compilação dos módulos Android.
