@@ -166,7 +166,9 @@ private fun MobileHome() {
                     Button(
                         onClick = { filePicker.launch(arrayOf("*/*")) },
                         enabled = !busy,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).then(
+                            if (useTvLayout) Modifier.height(60.dp) else Modifier
+                        )
                     ) { Text("Arquivo M3U") }
                     OutlinedButton(
                         onClick = { showUrlDialog = true },
@@ -177,8 +179,13 @@ private fun MobileHome() {
                     ) { Text("Adicionar URL") }
                 }
 
-                TextButton(onClick = { showSettingsDialog = true }) {
-                    Text("Configurações")
+                TextButton(
+                    onClick = { showSettingsDialog = true },
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (useTvLayout) Modifier.height(56.dp) else Modifier
+                    )
+                ) {
+                    Text("Configurações", style = if (useTvLayout) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
                 }
 
                 if (busy) Text("Importando playlist…")
@@ -213,14 +220,14 @@ private fun MobileHome() {
                     }
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (useTvLayout) 16.dp else 10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         items(sources, key = { it.source.id }) { snapshot ->
                             Card(modifier = Modifier.fillMaxWidth()) {
                                 Column(
-                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier.fillMaxWidth().padding(if (useTvLayout) 24.dp else 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(if (useTvLayout) 12.dp else 8.dp)
                                 ) {
                                     Text(snapshot.source.name, style = MaterialTheme.typography.titleMedium)
                                     Text(
