@@ -168,3 +168,16 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Arquivos alterados/adicionados: `core/src/main/java/com/breno2840/iptv/core/playlist/M3uLoader.kt`, `core/src/main/java/com/breno2840/iptv/core/playlist/M3uUrlPolicy.kt`, `core/src/test/java/com/breno2840/iptv/core/playlist/M3uUrlPolicyTest.kt`, manifests de `mobile` e `tv`, e este documento.
 - A interface de confirmação ainda será conectada quando a tela de adicionar playlist for implementada. Até lá, nenhuma tela deve passar consentimento HTTP automaticamente.
 - Status de build: alterações enviadas; aguardando workflow com testes e compilação dos dois APKs.
+
+
+## Integração inicial de fontes M3U nas interfaces
+
+- Criado `M3uSourceRepository` na camada `core`, centralizando importação de arquivos locais e playlists remotas. O processamento de leitura/rede ocorre em `Dispatchers.IO`, e cada importação válida é salva no `IptvSourceStore` criptografado.
+- Mobile: a tela inicial agora permite escolher um documento pelo Storage Access Framework, informar uma URL M3U, visualizar fontes importadas e uma prévia dos canais, além de remover uma fonte.
+- Android TV: adicionada uma interface própria em layout amplo, com controles grandes e navegação por foco/controle remoto, oferecendo os mesmos fluxos de importação e biblioteca compartilhada.
+- URLs HTTPS seguem sem aviso adicional. Para HTTP, as duas interfaces exibem aviso sobre tráfego sem criptografia e exigem confirmação explícita antes de chamar o loader com autorização. Cancelar o aviso não libera a conexão.
+- Ajustados os manifests Mobile e TV com `usesCleartextTraffic=true` para permitir a conexão HTTP tecnicamente. A segurança depende de todo acesso de rede passar pelo loader/política compartilhada; a interface nunca autoriza HTTP automaticamente.
+- Arquivos alterados/adicionados: `core/.../playlist/M3uSourceRepository.kt`, `mobile/.../MainActivity.kt`, `tv/.../MainActivity.kt`, manifests Mobile/TV e este documento.
+- Áreas preservadas: parser e seus testes, criptografia AES-GCM/Android Keystore da persistência, regras de URL e redirecionamento, módulos Media3 e versão Flutter antiga.
+- Limites desta etapa: ainda não há reprodução de canais, seleção de canal para player, atualização automática de playlists remotas, Xtream Codes, EPG ou retomada do último canal. A tela apresenta a biblioteca e uma prévia para validar a importação.
+- **Validação:** commits enviados à branch `feature/kotlin-native`; aguardando GitHub Actions para executar testes do core e compilar/publicar os APKs Mobile e TV. Não considerar esta etapa aprovada até o workflow concluir.
