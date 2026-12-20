@@ -115,8 +115,16 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 10. Finalizar temas, tela Sobre, créditos e licenças.
 11. Validar builds e testar em dispositivos reais e Android TV.
 
+## Revisão e correções da base M3U
+
+- A execução do GitHub Actions `50565908102` (job `156026675195`) falhou em `:core:compileDebugKotlin` porque o compilador Java estava com target 1.8 e o Kotlin com target 17.
+- Corrigida a configuração dos quatro módulos (`core`, `player`, `mobile`, `tv`) para alinhar `sourceCompatibility`, `targetCompatibility` e `kotlinOptions.jvmTarget` em Java 17.
+- Durante a revisão, foi conferida a posição das configurações dentro dos blocos `android` de cada módulo; os arquivos Gradle foram reescritos de forma consistente após detectar uma primeira inserção no bloco incorreto.
+- A causa identificada no log foi corrigida no código de configuração, mas **a compilação pós-correção ainda precisa ser confirmada pelo GitHub Actions**.
+
 ## Registro de validação
 
-- A estrutura e os arquivos de configuração foram inspecionados no GitHub.
-- O workflow de CI existe, mas **não há confirmação de build bem-sucedido nesta etapa**.
-- Nesta etapa foram adicionados os modelos compartilhados de fonte/entrada, parser M3U e loader HTTP(S). Xtream Codes permanece posterior. Os comportamentos da TV solicitados foram registrados como requisitos. **Build ainda não validado**; não há confirmação de execução do Gradle nesta etapa.
+- A estrutura, os arquivos Kotlin e as configurações Gradle foram inspecionados no GitHub.
+- Foram adicionados os modelos compartilhados de fonte/entrada, parser M3U e loader HTTP(S). Xtream Codes permanece posterior.
+- Os comportamentos da TV solicitados foram registrados como requisitos.
+- **Não declarar build aprovado até o workflow pós-correção concluir com sucesso.**
