@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.DisposableEffect
 import com.breno2840.iptv.core.model.PlaylistEntry
+import com.breno2840.iptv.core.device.DeviceModeDetector
+import com.breno2840.iptv.core.storage.DeviceModeStore
 import com.breno2840.iptv.player.IptvPlayerEngine
 import com.breno2840.iptv.player.IptvPlayerSurface
 import com.breno2840.iptv.core.playlist.M3uSourceRepository
@@ -59,10 +62,15 @@ private fun MobileHome() {
     val context = LocalContext.current
     val store = remember { IptvSourceStore(context) }
     val repository = remember { M3uSourceRepository(context, store) }
+    val deviceModeStore = remember { DeviceModeStore(context) }
+    val forceTvMode by deviceModeStore.forceTvMode.collectAsState(initial = false)
+    val detectedTvDevice = remember(context) { DeviceModeDetector.isTelevision(context) }
+    val useTvLayout = forceTvMode || detectedTvDevice
     val sources by store.sources.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
     var showUrlDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
     var showHttpWarning by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var pendingHttpUrl by remember { mutableStateOf("") }
@@ -139,11 +147,14 @@ private fun MobileHome() {
             color = MaterialTheme.colorScheme.background
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.fillMaxSize().padding(
+                    horizontal = if (useTvLayout) 48.dp else 20.dp,
+                    vertical = if (useTvLayout) 36.dp else 24.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(if (useTvLayout) 22.dp else 16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("IPTV Player", style = MaterialTheme.typography.headlineMedium)
+                    Text("IPTV Player", style = if (useTvLayout) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium)
                     Text(
                         "Sua biblioteca de canais",
                         style = MaterialTheme.typography.bodyMedium,
@@ -160,8 +171,14 @@ private fun MobileHome() {
                     OutlinedButton(
                         onClick = { showUrlDialog = true },
                         enabled = !busy,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).then(
+                            if (useTvLayout) Modifier.height(60.dp) else Modifier
+                        )
                     ) { Text("Adicionar URL") }
+                }
+
+                TextButton(onClick = { showSettingsDialog = true }) {
+                    Text("Configurações")
                 }
 
                 if (busy) Text("Importando playlist…")
@@ -237,6 +254,48 @@ private fun MobileHome() {
                 Spacer(modifier = Modifier.height(2.dp))
             }
         }
+    }
+
+    if (showSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSettingsDialog = false },
+            title = { Text("Configurações") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(
+                        if (detectedTvDevice) {
+                            "Este dispositivo foi identificado automaticamente como uma Android TV ou TV Box."
+                        } else {
+                            "O modo automático identificou este dispositivo como celular ou tablet."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Forçar Modo Android TV", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Ative para usar a apresentação adaptada à TV mesmo quando a detecção automática não reconhecer sua TV Box. Desative para voltar ao modo automático.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = forceTvMode,
+                            onCheckedChange = { enabled ->
+                                scope.launch { deviceModeStore.setForceTvMode(enabled) }
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSettingsDialog = false }) { Text("Fechar") }
+            }
+        )
     }
 
     if (showStreamHttpWarning) {
