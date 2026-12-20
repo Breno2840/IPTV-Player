@@ -227,3 +227,13 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - O módulo TV continua responsável pela política de pular canais, mas não precisa importar nem acessar classes Media3 diretamente para decidir quando avançar.
 - Arquivos alterados: `player/src/main/java/com/breno2840/iptv/player/IptvPlayerEngine.kt`, `tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt` e este documento.
 - A lógica de não pular por buffering, travamentos, timeout ou falhas genéricas permanece preservada. A compilação completa está sendo revalidada pelo GitHub Actions.
+
+
+## Atalho de configurações e fechamento automático na Android TV
+
+- A tecla **Menu** e a tecla **Settings** do controle remoto agora abrem/fecham o diálogo de configurações da TV.
+- Enquanto as configurações estiverem abertas, qualquer tecla pressionada no controle remoto reinicia o contador de inatividade. Após 20 segundos sem comandos, o diálogo é fechado automaticamente e a interface retorna à reprodução/tela anterior.
+- O botão de configurações da tela inicial continua disponível e inicia o mesmo temporizador.
+- A alteração foi aplicada somente ao módulo TV; a interface Mobile, o armazenamento de fontes e credenciais, a reprodução Media3 e a lógica de retomada/pulo de canais foram preservados.
+- Arquivos alterados: `tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt` e este documento.
+- **Validação:** a alteração foi enviada à branch `feature/kotlin-native`; executar testes do core e build dos módulos core, player, mobile e tv no GitHub Actions antes de avançar.
