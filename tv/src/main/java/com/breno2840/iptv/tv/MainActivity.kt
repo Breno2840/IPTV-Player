@@ -112,7 +112,6 @@ private fun TvHome() {
             playerEngine.play(entry.streamUrl)
             selectedEntry = entry
             selectedSourceId = sourceId
-            scope.launch { playbackStore.save(sourceId, entry.id) }
         } catch (error: Exception) {
             playbackError = error.message ?: "Não foi possível iniciar a reprodução."
         }
@@ -152,6 +151,11 @@ private fun TvHome() {
         playerEngine.onPlaybackReady = {
             autoResumeFlow = false
             playbackError = null
+            val entry = selectedEntry
+            val sourceId = selectedSourceId
+            if (entry != null && sourceId != null) {
+                scope.launch { playbackStore.save(sourceId, entry.id) }
+            }
         }
         onDispose { playerEngine.release() }
     }
