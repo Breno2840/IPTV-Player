@@ -11,7 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -461,7 +460,38 @@ private fun TvHome() {
             )
         ) {
             Surface(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                    val key = event.nativeKeyEvent
+                    if (key.action != AndroidKeyEvent.ACTION_DOWN) {
+                        false
+                    } else {
+                        when (key.keyCode) {
+                            AndroidKeyEvent.KEYCODE_DPAD_UP,
+                            AndroidKeyEvent.KEYCODE_CHANNEL_UP -> {
+                                switchChannel(1)
+                                true
+                            }
+                            AndroidKeyEvent.KEYCODE_DPAD_DOWN,
+                            AndroidKeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                                switchChannel(-1)
+                                true
+                            }
+                            AndroidKeyEvent.KEYCODE_BACK -> {
+                                playerEngine.pause()
+                                selectedEntry = null
+                                selectedSourceId = null
+                                true
+                            }
+                            AndroidKeyEvent.KEYCODE_MENU,
+                            AndroidKeyEvent.KEYCODE_SETTINGS -> {
+                                showSettingsDialog = true
+                                settingsInteractionCount++
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                },
                 color = Color.Black
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
