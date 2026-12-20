@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +46,7 @@ import androidx.compose.runtime.key
 import com.breno2840.iptv.core.storage.TvPlaybackStore
 import com.breno2840.iptv.core.model.PlaylistEntry
 import com.breno2840.iptv.player.IptvPlayerEngine
+import com.breno2840.iptv.player.isDefinitelyUnavailable
 import com.breno2840.iptv.player.IptvPlayerSurface
 import com.breno2840.iptv.core.playlist.M3uSourceRepository
 import com.breno2840.iptv.core.storage.IptvSourceStore
@@ -64,10 +66,12 @@ private fun TvHome() {
     val repository = remember { M3uSourceRepository(context, store) }
     val playbackStore = remember { TvPlaybackStore(context) }
     val lastPlayed by playbackStore.lastPlayed.collectAsState(initial = null)
+    val skipOfflineOnStartup by playbackStore.skipOfflineOnStartup.collectAsState(initial = false)
     val sources by store.sources.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
     var showUrlDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
     var showHttpWarning by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var pendingHttpUrl by remember { mutableStateOf("") }
@@ -77,18 +81,43 @@ private fun TvHome() {
     var selectedEntry by remember { mutableStateOf<PlaylistEntry?>(null) }
     var selectedSourceId by remember { mutableStateOf<String?>(null) }
     var resumeAttempted by remember { mutableStateOf(false) }
-    var pendingHttpStream by remember { mutableStateOf<PlaylistEntry?>(null) }
+    var pendingHttpStream by remember { mutableStateOf<Pair<String, PlaylistEntry>?>(null) }
+    var autoResumeFlow by remember { mutableStateOf(false) }
+    var autoSkipTriedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showStreamHttpWarning by remember { mutableStateOf(false) }
     val playerEngine = remember(context) { IptvPlayerEngine(context) }
 
     DisposableEffect(playerEngine) {
         playerEngine.onPlaybackError = { message -> playbackError = message }
+        playerEngine.onPlaybackFailure = { failure ->
+            val entry = selectedEntry
+            val sourceId = selectedSourceId
+            if (autoResumeFlow && skipOfflineOnStartup && entry != null && sourceId != null && isDefinitelyUnavailable(failure)) {
+                playbackError = null
+                tryNextChannel(sourceId, entry)
+            }
+        }
+        playerEngine.onPlaybackReady = {
+            autoResumeFlow = false
+            playbackError = null
+        }
         onDispose { playerEngine.release() }
     }
 
-    fun startPlayback(entry: PlaylistEntry, sourceId: String, allowHttp: Boolean = false) {
+    fun startPlayback(
+        entry: PlaylistEntry,
+        sourceId: String,
+        allowHttp: Boolean = false,
+        isAutoSkip: Boolean = false
+    ) {
+        if (!isAutoSkip) {
+            autoResumeFlow = false
+            autoSkipTriedIds = setOf(entry.id)
+        } else {
+            autoSkipTriedIds = autoSkipTriedIds + entry.id
+        }
         if (entry.streamUrl.startsWith("http://", ignoreCase = true) && !allowHttp) {
-            pendingHttpStream = entry
+            pendingHttpStream = sourceId to entry
             showStreamHttpWarning = true
             return
         }
@@ -103,12 +132,36 @@ private fun TvHome() {
         }
     }
 
-    LaunchedEffect(sources, lastPlayed) {
+    fun tryNextChannel(sourceId: String, failedEntry: PlaylistEntry) {
+        val source = sources.firstOrNull { it.source.id == sourceId }
+        val entries = source?.entries.orEmpty()
+        val failedIndex = entries.indexOfFirst { it.id == failedEntry.id }
+        if (failedIndex < 0 || entries.isEmpty()) {
+            autoResumeFlow = false
+            playbackError = "O último canal está indisponível e não foi possível localizar os próximos canais."
+            return
+        }
+        autoSkipTriedIds = autoSkipTriedIds + failedEntry.id
+        val ordered = entries.drop(failedIndex + 1) + entries.take(failedIndex + 1)
+        val next = ordered.firstOrNull { it.id !in autoSkipTriedIds }
+        if (next == null) {
+            autoResumeFlow = false
+            playerEngine.pause()
+            playbackError = "Nenhum canal disponível foi encontrado nesta playlist."
+            return
+        }
+        startPlayback(next, sourceId, isAutoSkip = true)
+    }
+
+    LaunchedEffect(sources, lastPlayed, skipOfflineOnStartup) {
         if (!resumeAttempted && lastPlayed != null && sources.isNotEmpty()) {
             val saved = lastPlayed!!
             val source = sources.firstOrNull { it.source.id == saved.sourceId }
             val entry = source?.entries?.firstOrNull { it.id == saved.entryId }
-            if (entry != null) startPlayback(entry, saved.sourceId)
+            if (entry != null) {
+                autoResumeFlow = skipOfflineOnStartup
+                startPlayback(entry, saved.sourceId, isAutoSkip = true)
+            }
             resumeAttempted = true
         }
     }
@@ -176,6 +229,10 @@ private fun TvHome() {
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Importar arquivo M3U") }
+                    OutlinedButton(
+                        onClick = { showSettingsDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Configurações") }
                     OutlinedButton(
                         onClick = { showUrlDialog = true },
                         enabled = !busy,
@@ -271,9 +328,8 @@ private fun TvHome() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingHttpStream?.let { entry ->
-                        val sourceId = sources.firstOrNull { snapshot -> snapshot.entries.any { it.id == entry.id } }?.source?.id
-                        if (sourceId != null) startPlayback(entry, sourceId, allowHttp = true)
+                    pendingHttpStream?.let { (sourceId, entry) ->
+                        startPlayback(entry, sourceId, allowHttp = true, isAutoSkip = autoResumeFlow)
                     }
                     pendingHttpStream = null
                     showStreamHttpWarning = false
@@ -285,6 +341,33 @@ private fun TvHome() {
                     showStreamHttpWarning = false
                 }) { Text("Cancelar") }
             }
+        )
+    }
+
+    if (showSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSettingsDialog = false },
+            title = { Text("Configurações da TV") },
+            text = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Pular canais offline ao iniciar", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Se o último canal estiver realmente indisponível, tenta os próximos canais da mesma playlist. Travamentos e conexões lentas não provocam o salto.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = skipOfflineOnStartup,
+                        onCheckedChange = { enabled -> scope.launch { playbackStore.setSkipOfflineOnStartup(enabled) } }
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSettingsDialog = false }) { Text("Fechar") } }
         )
     }
 
