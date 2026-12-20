@@ -19,7 +19,7 @@ jobs:
         with:
           gradle-version: "8.11.1"
       - name: Build all Android modules
-        run: gradle :core:assembleDebug :player:assembleDebug :mobile:assembleDebug :tv:assembleDebug
+        run: gradle :core:testDebugUnitTest :core:assembleDebug :player:assembleDebug :mobile:assembleDebug :tv:assembleDebug
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
