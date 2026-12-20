@@ -250,3 +250,14 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Arquivos alterados: `mobile/src/main/java/com/breno2840/iptv/mobile/MainActivity.kt` e este documento.
 - Áreas preservadas: armazenamento criptografado de fontes/URLs, política de HTTP/HTTPS, parser M3U, engine Media3, retomada e salto de canais offline na TV, módulo TV e versão Flutter antiga.
 - **Validação:** executar testes unitários do core e compilar os quatro módulos (core, player, mobile e tv) no GitHub Actions. Também será necessário validar a detecção em dispositivos reais, pois alguns fabricantes de TV Box declaram incorretamente os recursos do sistema.
+
+
+## Reprodução em tela cheia e navegação por controle remoto
+
+- A reprodução da Android TV agora ocupa a janela inteira, sem o diálogo pequeno anterior e sem controles de reprodução sobrepostos permanentemente.
+- A identificação do canal aparece de forma discreta no canto superior e desaparece automaticamente após alguns segundos. Não foram adicionados logos, banners ou informações de programação que a playlist não forneça.
+- Durante a reprodução, as setas para cima/baixo e as teclas Channel Up/Channel Down avançam ou retornam um canal dentro da mesma playlist, com navegação circular no início/fim da lista.
+- A tecla Voltar fecha a reprodução e pausa o player. Menu/Settings abre as configurações da TV sem encerrar o canal.
+- A superfície de vídeo continua compartilhada pelo módulo player/Media3; esta mudança de interface foi aplicada ao APK TV. O APK Mobile, a criptografia das fontes, a política HTTP/HTTPS, a retomada do último canal e a regra de não pular canais por buffering/timeouts foram preservados.
+- Arquivos alterados: tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt e este documento.
+- **Validação:** aguardando o GitHub Actions executar testes do core e compilar os módulos core, player, mobile e tv. A navegação e a apresentação em tela cheia também precisam de teste em uma Android TV/TV Box com controle remoto físico.
