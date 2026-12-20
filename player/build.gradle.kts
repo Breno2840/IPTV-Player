@@ -1,12 +1,17 @@
-plugins { id("com.android.library"); id("org.jetbrains.kotlin.android") }
-android { namespace = "com.breno.iptv.player"; compileSdk = 35
-    defaultConfig { minSdk = 24 }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
 }
+
+android {
+    namespace = "com.breno2840.iptv.player"
+    compileSdk = 35
+
+    defaultConfig { minSdk = 24 }
+}
+
 dependencies {
     implementation(project(":core"))
-    api("androidx.media3:media3-exoplayer:1.5.1")
-    api("androidx.media3:media3-exoplayer-hls:1.5.1")
-    api("androidx.media3:media3-ui:1.5.1")
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
 }
