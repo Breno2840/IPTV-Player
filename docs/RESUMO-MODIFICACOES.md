@@ -237,3 +237,16 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - A alteração foi aplicada somente ao módulo TV; a interface Mobile, o armazenamento de fontes e credenciais, a reprodução Media3 e a lógica de retomada/pulo de canais foram preservados.
 - Arquivos alterados: `tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt` e este documento.
 - **Validação:** a alteração foi enviada à branch `feature/kotlin-native`; executar testes do core e build dos módulos core, player, mobile e tv no GitHub Actions antes de avançar.
+
+
+## Detecção automática de TV e preferência manual de interface
+
+- Criado `DeviceModeDetector` no módulo compartilhado `core`. A detecção considera os recursos Android `FEATURE_LEANBACK` e `FEATURE_TELEVISION`, além do tipo de UI `UI_MODE_TYPE_TELEVISION`. A combinação evita depender de uma única declaração do fabricante.
+- Criado `DeviceModeStore`, persistindo somente a preferência booleana de forçar o Modo Android TV no Preferences DataStore. O padrão é `false`, portanto a detecção automática permanece ativa; desativar a opção retorna ao comportamento automático.
+- No APK Mobile, adicionada a tela de Configurações com o controle **Forçar Modo Android TV**. A tela informa se o dispositivo foi reconhecido automaticamente e permite ativar manualmente o modo em TV Boxes genéricas.
+- Quando a TV é detectada ou o modo manual é ativado, a interface Mobile aplica espaçamentos maiores, tipografia ampliada e alvos de controle maiores. Em celulares/tablets sem override, mantém a apresentação compacta para toque.
+- O APK TV continua com sua Activity e layout próprios, sempre orientados ao controle remoto. A separação dos dois aplicativos e seus identificadores foi preservada.
+- Arquivos adicionados: `core/src/main/java/com/breno2840/iptv/core/device/DeviceModeDetector.kt`, `core/src/main/java/com/breno2840/iptv/core/storage/DeviceModeStore.kt`.
+- Arquivos alterados: `mobile/src/main/java/com/breno2840/iptv/mobile/MainActivity.kt` e este documento.
+- Áreas preservadas: armazenamento criptografado de fontes/URLs, política de HTTP/HTTPS, parser M3U, engine Media3, retomada e salto de canais offline na TV, módulo TV e versão Flutter antiga.
+- **Validação:** executar testes unitários do core e compilar os quatro módulos (core, player, mobile e tv) no GitHub Actions. Também será necessário validar a detecção em dispositivos reais, pois alguns fabricantes de TV Box declaram incorretamente os recursos do sistema.
