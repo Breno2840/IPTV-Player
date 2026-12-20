@@ -94,6 +94,7 @@ private fun TvHome() {
         isAutoSkip: Boolean = false
     ) {
         if (!isAutoSkip) {
+            resumeAttempted = true
             autoResumeFlow = false
             autoSkipTriedIds = setOf(entry.id)
         } else {
