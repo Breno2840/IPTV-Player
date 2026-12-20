@@ -181,3 +181,15 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Áreas preservadas: parser e seus testes, criptografia AES-GCM/Android Keystore da persistência, regras de URL e redirecionamento, módulos Media3 e versão Flutter antiga.
 - Limites desta etapa: ainda não há reprodução de canais, seleção de canal para player, atualização automática de playlists remotas, Xtream Codes, EPG ou retomada do último canal. A tela apresenta a biblioteca e uma prévia para validar a importação.
 - **Validação:** commits enviados à branch `feature/kotlin-native`; aguardando GitHub Actions para executar testes do core e compilar/publicar os APKs Mobile e TV. Não considerar esta etapa aprovada até o workflow concluir.
+
+
+## Primeira integração de reprodução com Media3
+
+- Preparada a camada compartilhada `player` com `IptvPlayerEngine`, baseada em ExoPlayer/Media3, para preparar, iniciar, pausar, retomar e liberar sessões de reprodução.
+- Criado `IptvPlayerSurface`, uma superfície Compose reutilizável com `PlayerView`, sem controles visuais impostos pelo mecanismo. Cada aplicativo mantém seus próprios controles.
+- Mobile e Android TV agora apresentam os canais importados como opções selecionáveis. Ao selecionar um canal, abrem a superfície de reprodução com o nome do canal e controles básicos de pausar, continuar e fechar.
+- Antes de reproduzir um endereço de transmissão HTTP, cada aplicativo apresenta aviso e exige consentimento explícito. HTTPS segue diretamente. A regra é aplicada também ao endereço individual do canal, não apenas à URL da playlist.
+- O mecanismo é liberado quando a tela proprietária sai de composição; erros do Media3 são apresentados na interface.
+- Arquivos alterados: `player/build.gradle.kts`, `player/.../IptvPlayerEngine.kt`, `player/.../IptvPlayerSurface.kt`, `mobile/.../MainActivity.kt`, `tv/.../MainActivity.kt` e este documento.
+- Limites ainda pendentes: validar o build completo; testar reprodução real em dispositivos e fluxos HLS/TS; implementar navegação de canais durante a reprodução, retomada do último canal e comportamento TV de abrir diretamente no último canal. A reprodução depende de URLs de stream válidas e compatíveis com Media3.
+- **Validação:** workflow disparado pelas alterações; aguardar resultado antes de considerar esta etapa aprovada.
