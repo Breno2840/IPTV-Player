@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -242,21 +243,36 @@ private fun MobileHome() {
                             modifier = Modifier.weight(1f)
                         ) {
                             items(sources, key = { it.source.id }) { snapshot ->
-                                Card(modifier = Modifier.fillMaxWidth()) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                ) {
                                     Column(
-                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                                        verticalArrangement = Arrangement.spacedBy(14.dp)
                                     ) {
-                                        Text(snapshot.source.name, style = MaterialTheme.typography.titleMedium)
-                                        Text(
-                                            "${snapshot.entries.size} canais · " +
-                                                if (snapshot.source.type.name == "LOCAL_M3U") "Arquivo local" else "URL remota",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Box(
+                                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("▤", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                            }
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(snapshot.source.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(
+                                                    if (snapshot.source.type.name == "LOCAL_M3U") "PLAYLIST LOCAL" else "PLAYLIST ONLINE",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                            Text(snapshot.entries.size.toString(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                                        }
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Button(
                                                 onClick = {
@@ -264,11 +280,9 @@ private fun MobileHome() {
                                                     channelQuery = ""
                                                 },
                                                 modifier = Modifier.weight(1f)
-                                            ) { Text("Ver canais") }
+                                            ) { Text("Explorar canais  ›") }
                                             TextButton(
-                                                onClick = {
-                                                    scope.launch { repository.remove(snapshot.source.id) }
-                                                }
+                                                onClick = { scope.launch { repository.remove(snapshot.source.id) } }
                                             ) { Text("Remover") }
                                         }
                                     }
