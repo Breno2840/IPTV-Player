@@ -1,6 +1,7 @@
 package com.breno2840.iptv.mobile
 
 import android.content.Intent
+import android.os.Build
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
@@ -24,6 +25,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -143,7 +149,7 @@ private fun MobileHome() {
         }
     }
 
-    MaterialTheme {
+    MobileTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
@@ -436,6 +442,52 @@ private fun MobileHome() {
             }
         )
     }
+}
+
+@Composable
+private fun MobileTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+    val colors = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> darkColorScheme(
+            primary = Color(0xFFA9D0C2),
+            onPrimary = Color(0xFF12372E),
+            primaryContainer = Color(0xFF2C5147),
+            onPrimaryContainer = Color(0xFFC5EBDD),
+            secondary = Color(0xFFB8CCC3),
+            onSecondary = Color(0xFF23352F),
+            secondaryContainer = Color(0xFF394B44),
+            onSecondaryContainer = Color(0xFFD4E8DE),
+            background = Color(0xFF101512),
+            onBackground = Color(0xFFE0E5E0),
+            surface = Color(0xFF101512),
+            onSurface = Color(0xFFE0E5E0),
+            surfaceVariant = Color(0xFF3E4943),
+            onSurfaceVariant = Color(0xFFBECAC2),
+            outline = Color(0xFF89958D)
+        )
+        else -> lightColorScheme(
+            primary = Color(0xFF42665D),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFCDE9DF),
+            onPrimaryContainer = Color(0xFF002019),
+            secondary = Color(0xFF52645E),
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFFD5E8DF),
+            onSecondaryContainer = Color(0xFF0F1F1A),
+            background = Color(0xFFF7F8F5),
+            onBackground = Color(0xFF191D1B),
+            surface = Color(0xFFF7F8F5),
+            onSurface = Color(0xFF191D1B),
+            surfaceVariant = Color(0xFFE1E8E2),
+            onSurfaceVariant = Color(0xFF414944),
+            outline = Color(0xFF717A73)
+        )
+    }
+    MaterialTheme(colorScheme = colors, content = content)
 }
 
 private fun documentName(context: android.content.Context, uri: Uri): String {
