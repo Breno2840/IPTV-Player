@@ -15,7 +15,7 @@ class IptvPlayerEngine(context: Context) {
     val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext).build()
 
     var onPlaybackError: ((String) -> Unit)? = null
-    var onPlaybackFailure: ((PlaybackException) -> Unit)? = null
+    var onPlaybackUnavailable: (() -> Unit)? = null
     var onPlaybackReady: (() -> Unit)? = null
 
     private val listener = object : Player.Listener {
@@ -23,7 +23,7 @@ class IptvPlayerEngine(context: Context) {
             onPlaybackError?.invoke(
                 error.localizedMessage ?: "Não foi possível reproduzir este canal."
             )
-            onPlaybackFailure?.invoke(error)
+            if (isDefinitelyUnavailable(error)) onPlaybackUnavailable?.invoke()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -56,7 +56,7 @@ class IptvPlayerEngine(context: Context) {
     fun release() {
         player.removeListener(listener)
         onPlaybackError = null
-        onPlaybackFailure = null
+        onPlaybackUnavailable = null
         onPlaybackReady = null
         player.release()
     }
@@ -68,7 +68,7 @@ class IptvPlayerEngine(context: Context) {
  * is unavailable. Timeouts, connection failures and buffering are deliberately
  * excluded because they can be caused by a slow or unstable network.
  */
-fun isDefinitelyUnavailable(error: PlaybackException): Boolean {
+private fun isDefinitelyUnavailable(error: PlaybackException): Boolean {
     var cause: Throwable? = error
     while (cause != null) {
         if (cause is HttpDataSource.InvalidResponseCodeException) {
