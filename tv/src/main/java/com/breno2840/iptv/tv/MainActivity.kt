@@ -47,7 +47,6 @@ import androidx.compose.runtime.key
 import com.breno2840.iptv.core.storage.TvPlaybackStore
 import com.breno2840.iptv.core.model.PlaylistEntry
 import com.breno2840.iptv.player.IptvPlayerEngine
-import com.breno2840.iptv.player.isDefinitelyUnavailable
 import com.breno2840.iptv.player.IptvPlayerSurface
 import com.breno2840.iptv.core.playlist.M3uSourceRepository
 import com.breno2840.iptv.core.storage.IptvSourceStore
@@ -140,10 +139,10 @@ private fun TvHome() {
 
     DisposableEffect(playerEngine) {
         playerEngine.onPlaybackError = { message -> playbackError = message }
-        playerEngine.onPlaybackFailure = { failure ->
+        playerEngine.onPlaybackUnavailable = {
             val entry = selectedEntry
             val sourceId = selectedSourceId
-            if (autoResumeFlow && latestSkipOfflineOnStartup && entry != null && sourceId != null && isDefinitelyUnavailable(failure)) {
+            if (autoResumeFlow && latestSkipOfflineOnStartup && entry != null && sourceId != null ) {
                 playbackError = null
                 tryNextChannel(sourceId, entry)
             }
