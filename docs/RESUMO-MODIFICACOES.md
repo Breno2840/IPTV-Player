@@ -193,3 +193,15 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Arquivos alterados: `player/build.gradle.kts`, `player/.../IptvPlayerEngine.kt`, `player/.../IptvPlayerSurface.kt`, `mobile/.../MainActivity.kt`, `tv/.../MainActivity.kt` e este documento.
 - Limites ainda pendentes: validar o build completo; testar reprodução real em dispositivos e fluxos HLS/TS; implementar navegação de canais durante a reprodução, retomada do último canal e comportamento TV de abrir diretamente no último canal. A reprodução depende de URLs de stream válidas e compatíveis com Media3.
 - **Validação:** workflow disparado pelas alterações; aguardar resultado antes de considerar esta etapa aprovada.
+
+
+## Retomada do último canal na Android TV
+
+- Adicionado `TvPlaybackStore` em `core/src/main/java/com/breno2840/iptv/core/storage/TvPlaybackStore.kt`, compartilhando a persistência dos identificadores da fonte e do canal assistido.
+- O armazenamento guarda somente IDs opacos da fonte e da entrada; não duplica URL de transmissão nem credenciais. Os dados completos da playlist continuam no armazenamento criptografado existente.
+- A tela Android TV restaura automaticamente o último canal salvo quando as fontes são carregadas e o canal ainda existe na playlist.
+- Ao iniciar outro canal, a posição é atualizada. Se a fonte ou entrada não existir mais, o app não tenta reproduzir uma URL antiga.
+- Mobile e o mecanismo Media3 compartilhado permanecem preservados; a retomada automática foi aplicada somente à experiência TV.
+- Arquivos alterados: `core/src/main/java/com/breno2840/iptv/core/storage/TvPlaybackStore.kt`, `tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt` e este documento.
+- Próximos itens ainda pendentes: troca de canal pelo controle remoto durante reprodução, tecla Menu para abrir configurações, fechamento das configurações após 20 segundos sem interação e teste em dispositivo Android TV real.
+- **Validação:** aguardando o workflow do commit desta etapa. Não declarar build aprovado antes da conclusão do GitHub Actions.
