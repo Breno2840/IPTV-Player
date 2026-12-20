@@ -32,13 +32,14 @@
 
 ### Fontes de conteúdo e autenticação
 
-O aplicativo deverá aceitar três formas de adicionar uma fonte IPTV:
+O aplicativo deverá aceitar três formas de adicionar uma fonte IPTV, com a seguinte prioridade definida pelo usuário:
 
-1. **Arquivo M3U local:** selecionar um arquivo no dispositivo.
-2. **URL M3U remota:** informar um link para carregar/atualizar a playlist.
-3. **Acesso por usuário e senha:** integração com painel/API compatível, inicialmente planejada para Xtream Codes, com endereço do servidor, usuário e senha.
+1. **M3U como primeiro padrão de integração:** é a base inicial do projeto.
+2. **Arquivo M3U local:** selecionar um arquivo no dispositivo.
+3. **URL M3U remota:** informar um link para carregar/atualizar a playlist.
+4. **Acesso por usuário e senha (Xtream Codes):** integração posterior, com endereço do servidor, usuário e senha; não será o primeiro padrão.
 
-As três formas devem convergir para uma biblioteca comum de conteúdo, respeitando os dados realmente fornecidos pelo provedor (canais ao vivo, filmes, séries, grupos/categorias e EPG quando disponível). Não presumir que toda playlist M3U contenha filmes, séries ou guia.
+Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e devem ser priorizadas antes da integração Xtream Codes. Todas as formas implementadas devem convergir para uma biblioteca comum de conteúdo, respeitando os dados realmente fornecidos pelo provedor (canais ao vivo, filmes, séries, grupos/categorias e EPG quando disponível). Não presumir que toda playlist M3U contenha filmes, séries ou guia.
 
 ### Seleção automática e manual da interface
 
@@ -57,9 +58,10 @@ As três formas devem convergir para uma biblioteca comum de conteúdo, respeita
 | Aplicativo mobile | Tela provisória |
 | Aplicativo Android TV | Tela provisória |
 | Dependências Media3 | Declaradas |
+| M3U como primeiro padrão de integração | Prioridade definida; não implementado |
 | Arquivo M3U local | Requisito definido; não implementado |
 | URL M3U remota | Requisito definido; não implementado |
-| Login/senha (Xtream Codes) | Requisito definido; não implementado |
+| Login/senha (Xtream Codes) | Integração posterior; não implementada |
 | Detecção automática de Android TV | Requisito definido; não implementado |
 | Ativação manual do Modo Android TV nas configurações | Requisito definido; não implementado |
 | Reprodução de mídia | Não implementada |
@@ -88,7 +90,7 @@ As três formas devem convergir para uma biblioteca comum de conteúdo, respeita
 1. Definir e implementar o modelo de dados compartilhado para fontes IPTV e itens de conteúdo.
 2. Implementar parser M3U e importação de arquivo local.
 3. Implementar carregamento e atualização de playlist por URL M3U.
-4. Implementar integração de login/senha com API Xtream Codes compatível, com armazenamento seguro das credenciais.
+4. Após concluir a base M3U, implementar integração de login/senha com API Xtream Codes compatível, com armazenamento seguro das credenciais.
 5. Implementar persistência local das fontes e recuperação após reiniciar o app.
 6. Implementar detecção automática de TV e preferência manual de Modo Android TV nas configurações.
 7. Construir as experiências mobile e TV sobre a mesma camada de domínio.
@@ -101,4 +103,4 @@ As três formas devem convergir para uma biblioteca comum de conteúdo, respeita
 
 - A estrutura e os arquivos de configuração foram inspecionados no GitHub.
 - O workflow de CI existe, mas **não há confirmação de build bem-sucedido nesta etapa**.
-- Nesta atualização foram registrados requisitos de produto; **nenhum código funcional foi alterado**.
+- Nesta atualização, a prioridade foi corrigida: **M3U é o primeiro padrão de integração** (arquivo local e URL); Xtream Codes fica para uma etapa posterior. Nenhum código funcional foi alterado.
