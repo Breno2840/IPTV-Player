@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,6 +73,14 @@ private fun MobileHome() {
     val store = remember { IptvSourceStore(context) }
     val repository = remember { M3uSourceRepository(context, store) }
     val sources by store.sources.collectAsState(initial = emptyList())
+    val onboardingPrefs = remember { context.getSharedPreferences("mobile_onboarding", android.content.Context.MODE_PRIVATE) }
+    var showOnboarding by remember { mutableStateOf(!onboardingPrefs.getBoolean("completed", false)) }
+    var onboardingPage by remember { mutableStateOf(0) }
+    fun finishOnboarding() {
+        onboardingPrefs.edit().putBoolean("completed", true).apply()
+        showOnboarding = false
+    }
+    BackHandler(enabled = showOnboarding && onboardingPage > 0) { onboardingPage-- }
     var selectedSourceId by remember { mutableStateOf<String?>(null) }
     var channelQuery by remember { mutableStateOf("") }
     val selectedSource = sources.firstOrNull { it.source.id == selectedSourceId }
@@ -158,7 +170,14 @@ private fun MobileHome() {
                 modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                if (selectedSource == null) {
+                if (showOnboarding) {
+                    MobileOnboarding(
+                        page = onboardingPage,
+                        onNext = { if (onboardingPage < 2) onboardingPage++ else finishOnboarding() },
+                        onBack = { if (onboardingPage > 0) onboardingPage-- },
+                        onSkip = { finishOnboarding() }
+                    )
+                } else if (selectedSource == null) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("IPTV Player", style = MaterialTheme.typography.headlineMedium)
                         Text(
@@ -441,6 +460,134 @@ private fun MobileHome() {
                 TextButton(onClick = { showHttpWarning = false }) { Text("Voltar") }
             }
         )
+    }
+}
+
+@Composable
+private fun MobileOnboarding(
+    page: Int,
+    onNext: () -> Unit,
+    onBack: () -> Unit,
+    onSkip: () -> Unit
+) {
+    val pages = listOf(
+        Triple("Sua TV, do seu jeito", "Organize e reproduza suas próprias playlists em uma experiência simples, feita para você.", "Tudo começa com sua playlist."),
+        Triple("Suas playlists em um só lugar", "Adicione um arquivo M3U do dispositivo ou informe o endereço de uma playlist remota. Suas fontes ficam organizadas na biblioteca.", "Você escolhe e adiciona a fonte."),
+        Triple("Encontre. Escolha. Assista.", "Abra uma playlist, busque um canal pelo nome e toque para reproduzir. O aplicativo não fornece canais: você adiciona suas próprias fontes.", "Pronto para montar sua biblioteca.")
+    )
+    val current = pages[page]
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(onClick = onSkip) { Text("Pular") }
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+        ) {
+            OnboardingArtwork()
+            Spacer(Modifier.height(36.dp))
+            Text(
+                current.first,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                current.second,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                current.third,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                repeat(3) { index ->
+                    Surface(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .height(6.dp)
+                            .weight(if (index == page) 2f else 1f),
+                        shape = MaterialTheme.shapes.small,
+                        color = if (index == page) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceVariant
+                    ) {}
+                }
+            }
+            Button(
+                onClick = onNext,
+                modifier = Modifier.fillMaxWidth().height(54.dp)
+            ) {
+                Text(if (page == 2) "Começar" else "Avançar")
+            }
+            if (page > 0) {
+                TextButton(
+                    onClick = onBack,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Voltar") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingArtwork() {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.height(172.dp).fillMaxWidth(0.72f),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = scheme.primaryContainer
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(30.dp)) {
+            val w = size.width
+            val h = size.height
+            drawLine(
+                color = scheme.primary,
+                start = Offset(w * 0.38f, h * 0.12f),
+                end = Offset(w * 0.5f, h * 0.28f),
+                strokeWidth = 5f
+            )
+            drawLine(
+                color = scheme.primary,
+                start = Offset(w * 0.62f, h * 0.12f),
+                end = Offset(w * 0.5f, h * 0.28f),
+                strokeWidth = 5f
+            )
+            drawRoundRect(
+                color = scheme.primary,
+                topLeft = Offset(w * 0.12f, h * 0.25f),
+                size = androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.58f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(18f),
+                style = Stroke(width = 7f)
+            )
+            val play = Path().apply {
+                moveTo(w * 0.45f, h * 0.39f)
+                lineTo(w * 0.45f, h * 0.68f)
+                lineTo(w * 0.65f, h * 0.535f)
+                close()
+            }
+            drawPath(play, color = scheme.primary)
+            drawLine(
+                color = scheme.primary,
+                start = Offset(w * 0.39f, h * 0.91f),
+                end = Offset(w * 0.61f, h * 0.91f),
+                strokeWidth = 6f
+            )
+        }
     }
 }
 
