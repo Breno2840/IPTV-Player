@@ -11,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,11 +41,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -82,6 +87,7 @@ private fun TvHome() {
     var busy by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var playbackError by remember { mutableStateOf<String?>(null) }
+    var showChannelOverlay by remember { mutableStateOf(true) }
     var selectedEntry by remember { mutableStateOf<PlaylistEntry?>(null) }
     var selectedSourceId by remember { mutableStateOf<String?>(null) }
     var resumeAttempted by remember { mutableStateOf(false) }
@@ -91,6 +97,14 @@ private fun TvHome() {
     var showStreamHttpWarning by remember { mutableStateOf(false) }
     val playerEngine = remember(context) { IptvPlayerEngine(context) }
     val latestSkipOfflineOnStartup by rememberUpdatedState(skipOfflineOnStartup)
+
+    LaunchedEffect(selectedEntry?.id) {
+        if (selectedEntry != null) {
+            showChannelOverlay = true
+            delay(3_500)
+            showChannelOverlay = false
+        }
+    }
 
     LaunchedEffect(showSettingsDialog, settingsInteractionCount) {
         if (showSettingsDialog) {
@@ -125,6 +139,18 @@ private fun TvHome() {
         } catch (error: Exception) {
             playbackError = error.message ?: "Não foi possível iniciar a reprodução."
         }
+    }
+
+    fun switchChannel(delta: Int) {
+        val current = selectedEntry ?: return
+        val sourceId = selectedSourceId ?: return
+        val entries = sources.firstOrNull { it.source.id == sourceId }?.entries.orEmpty()
+        if (entries.isEmpty()) return
+        val currentIndex = entries.indexOfFirst { it.id == current.id }
+        if (currentIndex < 0) return
+        val nextIndex = (currentIndex + delta + entries.size) % entries.size
+        startPlayback(entries[nextIndex], sourceId)
+        showChannelOverlay = true
     }
 
     fun tryNextChannel(sourceId: String, failedEntry: PlaylistEntry) {
@@ -226,7 +252,26 @@ private fun TvHome() {
         Surface(
             modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
                 val nativeEvent = event.nativeKeyEvent
-                if (nativeEvent.action == AndroidKeyEvent.ACTION_DOWN &&
+                if (nativeEvent.action == AndroidKeyEvent.ACTION_DOWN && selectedEntry != null &&
+                    (nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP ||
+                        nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_CHANNEL_UP)
+                ) {
+                    switchChannel(1)
+                    true
+                } else if (nativeEvent.action == AndroidKeyEvent.ACTION_DOWN && selectedEntry != null &&
+                    (nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN ||
+                        nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_CHANNEL_DOWN)
+                ) {
+                    switchChannel(-1)
+                    true
+                } else if (nativeEvent.action == AndroidKeyEvent.ACTION_DOWN && selectedEntry != null &&
+                    nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_BACK
+                ) {
+                    playerEngine.pause()
+                    selectedEntry = null
+                    selectedSourceId = null
+                    true
+                } else if (nativeEvent.action == AndroidKeyEvent.ACTION_DOWN &&
                     (nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_MENU ||
                         nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_SETTINGS)
                 ) {
@@ -404,35 +449,58 @@ private fun TvHome() {
     }
 
     selectedEntry?.let { entry ->
-        Dialog(onDismissRequest = {
-            playerEngine.pause()
-            selectedEntry = null
-            selectedSourceId = null
-        }) {
+        Dialog(
+            onDismissRequest = {
+                playerEngine.pause()
+                selectedEntry = null
+                selectedSourceId = null
+            },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
             Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface
+                modifier = Modifier.fillMaxSize(),
+                color = Color.Black
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(entry.name, style = MaterialTheme.typography.titleLarge)
+                Box(modifier = Modifier.fillMaxSize()) {
                     IptvPlayerSurface(
                         engine = playerEngine,
-                        modifier = Modifier.fillMaxWidth().height(300.dp)
+                        modifier = Modifier.fillMaxSize()
                     )
-                    playbackError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error)
+                    if (showChannelOverlay) {
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(start = 36.dp, top = 28.dp),
+                            color = Color.Black.copy(alpha = 0.58f),
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Text(
+                                text = entry.name,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White
+                            )
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { playerEngine.pause() }) { Text("Pausar") }
-                        Button(onClick = { playerEngine.resume() }) { Text("Continuar") }
-                        TextButton(onClick = {
-                            playerEngine.pause()
-                            selectedEntry = null
-                            selectedSourceId = null
-                        }) { Text("Fechar") }
+                    playbackError?.let { message ->
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            color = Color.Black.copy(alpha = 0.72f),
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Text(
+                                text = message,
+                                modifier = Modifier.padding(16.dp),
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
                     }
                 }
             }
