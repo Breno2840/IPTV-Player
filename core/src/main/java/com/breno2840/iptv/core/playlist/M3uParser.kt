@@ -31,7 +31,7 @@ object M3uParser {
             when {
                 line.startsWith("#EXTINF:", ignoreCase = true) -> {
                     val payload = line.substringAfter(':')
-                    val comma = payload.indexOf(',')
+                    val comma = findExtInfSeparator(payload)
                     val metadata = if (comma >= 0) payload.substring(0, comma) else payload
                     val displayName = if (comma >= 0) payload.substring(comma + 1).trim() else ""
                     pendingAttributes = parseAttributes(metadata)
@@ -60,6 +60,22 @@ object M3uParser {
             }
         }
         return result
+    }
+
+    /** Finds the display-name separator without splitting commas inside quoted attributes. */
+    private fun findExtInfSeparator(payload: String): Int {
+        var quote: Char? = null
+        var escaped = false
+        payload.forEachIndexed { index, char ->
+            when {
+                escaped -> escaped = false
+                char == '\\' && quote != null -> escaped = true
+                quote != null && char == quote -> quote = null
+                quote == null && (char == '"' || char == '\'') -> quote = char
+                quote == null && char == ',' -> return index
+            }
+        }
+        return -1
     }
 
     private fun parseAttributes(metadata: String): Map<String, String> {
