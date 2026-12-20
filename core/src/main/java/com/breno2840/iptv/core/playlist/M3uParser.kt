@@ -10,7 +10,11 @@ import java.security.MessageDigest
 /** Tolerant parser for standard M3U/M3U8 playlists. */
 object M3uParser {
     fun parse(input: InputStream, charset: Charset = Charsets.UTF_8): List<PlaylistEntry> =
-        input.use { stream -> BufferedReader(InputStreamReader(stream, charset)).use { parseLines(it) } }
+        input.use { stream ->
+            BufferedReader(InputStreamReader(stream, charset)).use { reader ->
+                parseLines(reader.readLines())
+            }
+        }
 
     fun parse(content: String): List<PlaylistEntry> =
         parseLines(content.lineSequence().toList())
