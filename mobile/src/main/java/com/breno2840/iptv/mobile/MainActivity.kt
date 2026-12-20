@@ -6,9 +6,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,12 +39,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.DisposableEffect
 import com.breno2840.iptv.core.model.PlaylistEntry
-import com.breno2840.iptv.core.device.DeviceModeDetector
-import com.breno2840.iptv.core.storage.DeviceModeStore
 import com.breno2840.iptv.player.IptvPlayerEngine
 import com.breno2840.iptv.player.IptvPlayerSurface
 import com.breno2840.iptv.core.playlist.M3uSourceRepository
@@ -62,15 +62,17 @@ private fun MobileHome() {
     val context = LocalContext.current
     val store = remember { IptvSourceStore(context) }
     val repository = remember { M3uSourceRepository(context, store) }
-    val deviceModeStore = remember { DeviceModeStore(context) }
-    val forceTvMode by deviceModeStore.forceTvMode.collectAsState(initial = false)
-    val detectedTvDevice = remember(context) { DeviceModeDetector.isTelevision(context) }
-    val useTvLayout = forceTvMode || detectedTvDevice
     val sources by store.sources.collectAsState(initial = emptyList())
+    var selectedSourceId by remember { mutableStateOf<String?>(null) }
+    var channelQuery by remember { mutableStateOf("") }
+    val selectedSource = sources.firstOrNull { it.source.id == selectedSourceId }
+    BackHandler(enabled = selectedSource != null) {
+        selectedSourceId = null
+        channelQuery = ""
+    }
     val scope = rememberCoroutineScope()
 
     var showUrlDialog by remember { mutableStateOf(false) }
-    var showSettingsDialog by remember { mutableStateOf(false) }
     var showHttpWarning by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var pendingHttpUrl by remember { mutableStateOf("") }
@@ -147,162 +149,171 @@ private fun MobileHome() {
             color = MaterialTheme.colorScheme.background
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(
-                    horizontal = if (useTvLayout) 48.dp else 20.dp,
-                    vertical = if (useTvLayout) 36.dp else 24.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(if (useTvLayout) 22.dp else 16.dp)
+                modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("IPTV Player", style = if (useTvLayout) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium)
-                    Text(
-                        "Sua biblioteca de canais",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { filePicker.launch(arrayOf("*/*")) },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f).then(
-                            if (useTvLayout) Modifier.height(60.dp) else Modifier
+                if (selectedSource == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("IPTV Player", style = MaterialTheme.typography.headlineMedium)
+                        Text(
+                            "Sua biblioteca de canais",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    ) { Text("Arquivo M3U") }
-                    OutlinedButton(
-                        onClick = { showUrlDialog = true },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f).then(
-                            if (useTvLayout) Modifier.height(60.dp) else Modifier
-                        )
-                    ) { Text("Adicionar URL") }
-                }
-
-                TextButton(
-                    onClick = { showSettingsDialog = true },
-                    modifier = Modifier.fillMaxWidth().then(
-                        if (useTvLayout) Modifier.height(56.dp) else Modifier
-                    )
-                ) {
-                    Text("Configurações", style = if (useTvLayout) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
-                }
-
-                if (busy) Text("Importando playlist…")
-                errorMessage?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Fontes", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        sources.size.toString(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                if (sources.isEmpty()) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text("Sua biblioteca está vazia", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Importe um arquivo M3U do dispositivo ou adicione o endereço de uma playlist.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(if (useTvLayout) 16.dp else 10.dp),
-                        modifier = Modifier.weight(1f)
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { filePicker.launch(arrayOf("*/*")) },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Importar arquivo") }
+                        OutlinedButton(
+                            onClick = { showUrlDialog = true },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Adicionar URL") }
+                    }
+
+                    if (busy) Text("Importando playlist…")
+                    errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        items(sources, key = { it.source.id }) { snapshot ->
-                            Card(modifier = Modifier.fillMaxWidth()) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(if (useTvLayout) 24.dp else 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(if (useTvLayout) 12.dp else 8.dp)
-                                ) {
-                                    Text(snapshot.source.name, style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        "${snapshot.entries.size} canais · " +
-                                            if (snapshot.source.type.name == "LOCAL_M3U") "Arquivo local" else "URL remota",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    snapshot.entries.forEach { entry ->
-                                        TextButton(onClick = { startPlayback(entry) }) {
-                                            Text(entry.name, style = MaterialTheme.typography.bodyMedium)
-                                        }
-                                    }
-                                    if (snapshot.entries.size > 3) {
+                        Text("Suas fontes", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            sources.size.toString(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (sources.isEmpty()) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("Sua biblioteca está vazia", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Adicione uma playlist M3U do dispositivo ou por endereço para começar.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            items(sources, key = { it.source.id }) { snapshot ->
+                                Card(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(snapshot.source.name, style = MaterialTheme.typography.titleMedium)
                                         Text(
-                                            "e mais ${snapshot.entries.size - 3} canais",
+                                            "${snapshot.entries.size} canais · " +
+                                                if (snapshot.source.type.name == "LOCAL_M3U") "Arquivo local" else "URL remota",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            scope.launch { repository.remove(snapshot.source.id) }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Button(
+                                                onClick = {
+                                                    selectedSourceId = snapshot.source.id
+                                                    channelQuery = ""
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("Ver canais") }
+                                            TextButton(
+                                                onClick = {
+                                                    scope.launch { repository.remove(snapshot.source.id) }
+                                                }
+                                            ) { Text("Remover") }
                                         }
-                                    ) { Text("Remover fonte") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    TextButton(
+                        onClick = {
+                            selectedSourceId = null
+                            channelQuery = ""
+                        }
+                    ) { Text("‹  Voltar às fontes") }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(selectedSource.source.name, style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            "${selectedSource.entries.size} canais disponíveis",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = channelQuery,
+                        onValueChange = { channelQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Buscar canal") },
+                        placeholder = { Text("Digite o nome do canal") }
+                    )
+
+                    val filteredEntries = selectedSource.entries.filter {
+                        it.name.contains(channelQuery.trim(), ignoreCase = true)
+                    }
+
+                    if (filteredEntries.isEmpty()) {
+                        Text(
+                            if (channelQuery.isBlank()) "Esta fonte não possui canais." else "Nenhum canal encontrado.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            items(filteredEntries, key = { it.id }) { entry ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().clickable { startPlayback(entry) }
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(
+                                            entry.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (!entry.group.isNullOrBlank()) {
+                                            Text(
+                                                entry.group,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(2.dp))
             }
         }
-    }
-
-    if (showSettingsDialog) {
-        AlertDialog(
-            onDismissRequest = { showSettingsDialog = false },
-            title = { Text("Configurações") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(
-                        if (detectedTvDevice) {
-                            "Este dispositivo foi identificado automaticamente como uma Android TV ou TV Box."
-                        } else {
-                            "O modo automático identificou este dispositivo como celular ou tablet."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Forçar Modo Android TV", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Ative para usar a apresentação adaptada à TV mesmo quando a detecção automática não reconhecer sua TV Box. Desative para voltar ao modo automático.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = forceTvMode,
-                            onCheckedChange = { enabled ->
-                                scope.launch { deviceModeStore.setForceTvMode(enabled) }
-                            }
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSettingsDialog = false }) { Text("Fechar") }
-            }
-        )
     }
 
     if (showStreamHttpWarning) {
