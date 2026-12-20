@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -86,6 +87,7 @@ private fun TvHome() {
     var autoSkipTriedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showStreamHttpWarning by remember { mutableStateOf(false) }
     val playerEngine = remember(context) { IptvPlayerEngine(context) }
+    val latestSkipOfflineOnStartup by rememberUpdatedState(skipOfflineOnStartup)
 
     fun startPlayback(
         entry: PlaylistEntry,
@@ -142,7 +144,7 @@ private fun TvHome() {
         playerEngine.onPlaybackFailure = { failure ->
             val entry = selectedEntry
             val sourceId = selectedSourceId
-            if (autoResumeFlow && skipOfflineOnStartup && entry != null && sourceId != null && isDefinitelyUnavailable(failure)) {
+            if (autoResumeFlow && latestSkipOfflineOnStartup && entry != null && sourceId != null && isDefinitelyUnavailable(failure)) {
                 playbackError = null
                 tryNextChannel(sourceId, entry)
             }
