@@ -87,23 +87,6 @@ private fun TvHome() {
     var showStreamHttpWarning by remember { mutableStateOf(false) }
     val playerEngine = remember(context) { IptvPlayerEngine(context) }
 
-    DisposableEffect(playerEngine) {
-        playerEngine.onPlaybackError = { message -> playbackError = message }
-        playerEngine.onPlaybackFailure = { failure ->
-            val entry = selectedEntry
-            val sourceId = selectedSourceId
-            if (autoResumeFlow && skipOfflineOnStartup && entry != null && sourceId != null && isDefinitelyUnavailable(failure)) {
-                playbackError = null
-                tryNextChannel(sourceId, entry)
-            }
-        }
-        playerEngine.onPlaybackReady = {
-            autoResumeFlow = false
-            playbackError = null
-        }
-        onDispose { playerEngine.release() }
-    }
-
     fun startPlayback(
         entry: PlaylistEntry,
         sourceId: String,
@@ -151,6 +134,23 @@ private fun TvHome() {
             return
         }
         startPlayback(next, sourceId, isAutoSkip = true)
+    }
+
+    DisposableEffect(playerEngine) {
+        playerEngine.onPlaybackError = { message -> playbackError = message }
+        playerEngine.onPlaybackFailure = { failure ->
+            val entry = selectedEntry
+            val sourceId = selectedSourceId
+            if (autoResumeFlow && skipOfflineOnStartup && entry != null && sourceId != null && isDefinitelyUnavailable(failure)) {
+                playbackError = null
+                tryNextChannel(sourceId, entry)
+            }
+        }
+        playerEngine.onPlaybackReady = {
+            autoResumeFlow = false
+            playbackError = null
+        }
+        onDispose { playerEngine.release() }
     }
 
     LaunchedEffect(sources, lastPlayed, skipOfflineOnStartup) {
