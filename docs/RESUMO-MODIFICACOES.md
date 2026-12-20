@@ -156,3 +156,15 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Áreas preservadas: parser M3U e seus testes, loader remoto, modelos existentes, módulos de reprodução, interfaces Mobile/TV e versão Flutter antiga.
 - A persistência está sendo construída na camada compartilhada, portanto não pertence exclusivamente a um APK. A próxima validação precisa executar testes e compilar os dois aplicativos.
 - HTTP continua sem liberação global: a decisão de permitir HTTP com aviso explícito ainda precisa de confirmação clara; HTTPS segue preferencial.
+
+
+## Política explícita para URLs HTTP e HTTPS
+
+- Decisão confirmada pelo usuário: HTTPS permanece como opção recomendada; URLs HTTP só podem ser carregadas após aviso claro e consentimento explícito sobre a ausência de criptografia e o risco de interceptação/modificação.
+- Criada `M3uUrlPolicy` na camada compartilhada para validar esquemas e bloquear HTTP por padrão. A chamada exige `allowInsecureHttp = true` para HTTP.
+- Atualizado `M3uLoader.load`: consentimento HTTP é falso por padrão; redirecionamentos são tratados manualmente, limitados a cinco saltos e revalidados. Um endereço iniciado em HTTPS não pode ser rebaixado para HTTP por redirecionamento.
+- Os manifests Mobile e TV permitem tráfego cleartext na camada Android para que HTTP possa funcionar quando autorizado. Essa permissão técnica não substitui o bloqueio da camada compartilhada: o loader continua recusando HTTP sem consentimento explícito. Novos caminhos de rede devem usar a mesma política.
+- Adicionados testes unitários para HTTPS sem consentimento, HTTP bloqueado por padrão, HTTP com consentimento e rejeição de esquemas não suportados.
+- Arquivos alterados/adicionados: `core/src/main/java/com/breno2840/iptv/core/playlist/M3uLoader.kt`, `core/src/main/java/com/breno2840/iptv/core/playlist/M3uUrlPolicy.kt`, `core/src/test/java/com/breno2840/iptv/core/playlist/M3uUrlPolicyTest.kt`, manifests de `mobile` e `tv`, e este documento.
+- A interface de confirmação ainda será conectada quando a tela de adicionar playlist for implementada. Até lá, nenhuma tela deve passar consentimento HTTP automaticamente.
+- Status de build: alterações enviadas; aguardando workflow com testes e compilação dos dois APKs.
