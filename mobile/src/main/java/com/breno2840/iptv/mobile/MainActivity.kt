@@ -322,9 +322,9 @@ private fun MobileHome() {
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        if (!entry.group.isNullOrBlank()) {
+                                        entry.group?.takeIf { it.isNotBlank() }?.let { group ->
                                             Text(
-                                                entry.group,
+                                                group,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
