@@ -40,6 +40,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import com.breno2840.iptv.core.storage.TvPlaybackStore
 import com.breno2840.iptv.core.model.PlaylistEntry
 import com.breno2840.iptv.player.IptvPlayerEngine
 import com.breno2840.iptv.player.IptvPlayerSurface
@@ -59,6 +62,8 @@ private fun TvHome() {
     val context = LocalContext.current
     val store = remember { IptvSourceStore(context) }
     val repository = remember { M3uSourceRepository(context, store) }
+    val playbackStore = remember { TvPlaybackStore(context) }
+    val lastPlayed by playbackStore.lastPlayed.collectAsState(initial = null)
     val sources by store.sources.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
@@ -70,6 +75,8 @@ private fun TvHome() {
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var selectedEntry by remember { mutableStateOf<PlaylistEntry?>(null) }
+    var selectedSourceId by remember { mutableStateOf<String?>(null) }
+    var resumeAttempted by remember { mutableStateOf(false) }
     var pendingHttpStream by remember { mutableStateOf<PlaylistEntry?>(null) }
     var showStreamHttpWarning by remember { mutableStateOf(false) }
     val playerEngine = remember(context) { IptvPlayerEngine(context) }
@@ -79,7 +86,7 @@ private fun TvHome() {
         onDispose { playerEngine.release() }
     }
 
-    fun startPlayback(entry: PlaylistEntry, allowHttp: Boolean = false) {
+    fun startPlayback(entry: PlaylistEntry, sourceId: String, allowHttp: Boolean = false) {
         if (entry.streamUrl.startsWith("http://", ignoreCase = true) && !allowHttp) {
             pendingHttpStream = entry
             showStreamHttpWarning = true
@@ -89,8 +96,20 @@ private fun TvHome() {
         try {
             playerEngine.play(entry.streamUrl)
             selectedEntry = entry
+            selectedSourceId = sourceId
+            scope.launch { playbackStore.save(sourceId, entry.id) }
         } catch (error: Exception) {
             playbackError = error.message ?: "Não foi possível iniciar a reprodução."
+        }
+    }
+
+    LaunchedEffect(sources, lastPlayed) {
+        if (!resumeAttempted && lastPlayed != null && sources.isNotEmpty()) {
+            val saved = lastPlayed!!
+            val source = sources.firstOrNull { it.source.id == saved.sourceId }
+            val entry = source?.entries?.firstOrNull { it.id == saved.entryId }
+            if (entry != null) startPlayback(entry, saved.sourceId)
+            resumeAttempted = true
         }
     }
 
@@ -217,7 +236,7 @@ private fun TvHome() {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         snapshot.entries.forEach { entry ->
-                                            TextButton(onClick = { startPlayback(entry) }) {
+                                            TextButton(onClick = { startPlayback(entry, snapshot.source.id) }) {
                                                 Text(entry.name, style = MaterialTheme.typography.bodyLarge)
                                             }
                                         }
@@ -252,7 +271,10 @@ private fun TvHome() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingHttpStream?.let { startPlayback(it, allowHttp = true) }
+                    pendingHttpStream?.let { entry ->
+                        val sourceId = sources.firstOrNull { snapshot -> snapshot.entries.any { it.id == entry.id } }?.source?.id
+                        if (sourceId != null) startPlayback(entry, sourceId, allowHttp = true)
+                    }
                     pendingHttpStream = null
                     showStreamHttpWarning = false
                 }) { Text("Aceitar e reproduzir") }
@@ -270,6 +292,7 @@ private fun TvHome() {
         Dialog(onDismissRequest = {
             playerEngine.pause()
             selectedEntry = null
+            selectedSourceId = null
         }) {
             Surface(
                 shape = MaterialTheme.shapes.large,
@@ -293,6 +316,7 @@ private fun TvHome() {
                         TextButton(onClick = {
                             playerEngine.pause()
                             selectedEntry = null
+                            selectedSourceId = null
                         }) { Text("Fechar") }
                     }
                 }
