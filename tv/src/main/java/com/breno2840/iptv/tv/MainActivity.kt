@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -39,6 +40,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.DisposableEffect
@@ -72,6 +75,7 @@ private fun TvHome() {
 
     var showUrlDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var settingsInteractionCount by remember { mutableStateOf(0) }
     var showHttpWarning by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var pendingHttpUrl by remember { mutableStateOf("") }
@@ -87,6 +91,13 @@ private fun TvHome() {
     var showStreamHttpWarning by remember { mutableStateOf(false) }
     val playerEngine = remember(context) { IptvPlayerEngine(context) }
     val latestSkipOfflineOnStartup by rememberUpdatedState(skipOfflineOnStartup)
+
+    LaunchedEffect(showSettingsDialog, settingsInteractionCount) {
+        if (showSettingsDialog) {
+            delay(20_000)
+            showSettingsDialog = false
+        }
+    }
 
     fun startPlayback(
         entry: PlaylistEntry,
@@ -213,7 +224,22 @@ private fun TvHome() {
 
     MaterialTheme {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                val nativeEvent = event.nativeKeyEvent
+                if (nativeEvent.action == AndroidKeyEvent.ACTION_DOWN &&
+                    (nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_MENU ||
+                        nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_SETTINGS)
+                ) {
+                    showSettingsDialog = !showSettingsDialog
+                    settingsInteractionCount++
+                    true
+                } else {
+                    if (nativeEvent.action == AndroidKeyEvent.ACTION_DOWN && showSettingsDialog) {
+                        settingsInteractionCount++
+                    }
+                    false
+                }
+            },
             color = MaterialTheme.colorScheme.background
         ) {
             Row(
@@ -236,7 +262,7 @@ private fun TvHome() {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Importar arquivo M3U") }
                     OutlinedButton(
-                        onClick = { showSettingsDialog = true },
+                        onClick = { showSettingsDialog = true; settingsInteractionCount++ },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Configurações") }
                     OutlinedButton(
