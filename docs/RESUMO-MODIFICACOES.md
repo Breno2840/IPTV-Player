@@ -261,3 +261,13 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - A superfície de vídeo continua compartilhada pelo módulo player/Media3; esta mudança de interface foi aplicada ao APK TV. O APK Mobile, a criptografia das fontes, a política HTTP/HTTPS, a retomada do último canal e a regra de não pular canais por buffering/timeouts foram preservados.
 - Arquivos alterados: tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt e este documento.
 - **Validação:** aguardando o GitHub Actions executar testes do core e compilar os módulos core, player, mobile e tv. A navegação e a apresentação em tela cheia também precisam de teste em uma Android TV/TV Box com controle remoto físico.
+
+
+## Navegação dedicada entre fontes e canais na Android TV
+
+- A biblioteca da TV agora apresenta primeiro as fontes M3U, com nome, quantidade de canais e tipo de origem. A seleção de uma fonte abre uma tela/lista dedicada aos canais, em vez de renderizar todos os canais dentro do cartão da fonte.
+- Os canais são apresentados em uma única LazyColumn, com itens focáveis e botões amplos para seleção pelo controle remoto. Isso evita a composição de uma lista inteira dentro de cada cartão de fonte e melhora a navegação em playlists extensas.
+- Adicionado retorno explícito à lista de fontes e suporte à tecla Voltar para sair da lista de canais antes de sair da tela principal. Remoção de fontes continua disponível na lista de fontes.
+- Arquivos alterados: tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt e este documento.
+- Áreas preservadas: APK Mobile, engine Media3, armazenamento criptografado, parser/importação M3U, política HTTP/HTTPS, retomada do último canal, salto apenas de canais comprovadamente indisponíveis e controles da reprodução em tela cheia.
+- **Validação:** alteração enviada à branch feature/kotlin-native; aguardando GitHub Actions para confirmar testes e compilação dos módulos core, player, mobile e tv.
