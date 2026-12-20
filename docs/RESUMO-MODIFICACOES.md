@@ -117,14 +117,18 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 
 ## Revisão e correções da base M3U
 
-- A execução do GitHub Actions `50565908102` (job `156026675195`) falhou em `:core:compileDebugKotlin` porque o compilador Java estava com target 1.8 e o Kotlin com target 17.
-- Corrigida a configuração dos quatro módulos (`core`, `player`, `mobile`, `tv`) para alinhar `sourceCompatibility`, `targetCompatibility` e `kotlinOptions.jvmTarget` em Java 17.
-- Durante a revisão, foi conferida a posição das configurações dentro dos blocos `android` de cada módulo; os arquivos Gradle foram reescritos de forma consistente após detectar uma primeira inserção no bloco incorreto.
-- A causa identificada no log foi corrigida no código de configuração, mas **a compilação pós-correção ainda precisa ser confirmada pelo GitHub Actions**.
+- O workflow `50565908102` falhou em `:core:compileDebugKotlin` porque o target de compilação Java estava em 1.8 enquanto Kotlin estava em 17.
+- Os quatro módulos (`core`, `player`, `mobile`, `tv`) foram ajustados para alinhar `sourceCompatibility`, `targetCompatibility` e `kotlinOptions.jvmTarget` em Java 17.
+- O workflow seguinte, `50566223868`, confirmou que a divergência de targets deixou de ser o bloqueio, mas encontrou um erro Kotlin no parser: a função `parseLines` recebe `Iterable<String>`, enquanto a sobrecarga de `parse(InputStream)` passava diretamente um `BufferedReader`.
+- Corrigido `M3uParser.kt` para consumir o leitor com `readLines()` antes de chamar `parseLines`. Commit da correção: `df253b527e696f37fe89082b7d509f8d7f05a41e`.
+- Arquivos alterados nesta correção: `core/src/main/java/com/breno2840/iptv/core/playlist/M3uParser.kt` e este documento.
+- Áreas preservadas: módulos mobile/TV, configuração de playback, modelos de domínio e versão Flutter original.
+- **Status:** a correção do erro de tipo foi enviada, mas ainda precisa de uma nova execução do workflow para validar a compilação completa. Não avançar com funcionalidades até esse resultado.
 
 ## Registro de validação
 
 - A estrutura, os arquivos Kotlin e as configurações Gradle foram inspecionados no GitHub.
 - Foram adicionados os modelos compartilhados de fonte/entrada, parser M3U e loader HTTP(S). Xtream Codes permanece posterior.
 - Os comportamentos da TV solicitados foram registrados como requisitos.
-- **Não declarar build aprovado até o workflow pós-correção concluir com sucesso.**
+- O log do workflow `50566223868` foi analisado; erro encontrado em `M3uParser.kt:13` e corrigido.
+- **Não declarar build aprovado até o próximo workflow concluir com sucesso.**
