@@ -205,3 +205,15 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Arquivos alterados: `core/src/main/java/com/breno2840/iptv/core/storage/TvPlaybackStore.kt`, `tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt` e este documento.
 - Próximos itens ainda pendentes: troca de canal pelo controle remoto durante reprodução, tecla Menu para abrir configurações, fechamento das configurações após 20 segundos sem interação e teste em dispositivo Android TV real.
 - **Validação:** aguardando o workflow do commit desta etapa. Não declarar build aprovado antes da conclusão do GitHub Actions.
+
+
+## Pular canais comprovadamente indisponíveis ao iniciar a Android TV
+
+- Adicionada às configurações da TV a opção **Pular canais offline ao iniciar**, persistida no TvPlaybackStore e desativada por padrão.
+- Quando ativada, a retomada tenta primeiro o último canal assistido. Se o servidor responder com HTTP 401, 403, 404 ou 410, o app tenta os canais seguintes da mesma playlist e volta ao início da lista quando necessário, sem repetir canais já tentados.
+- O mecanismo não classifica buffering, travamentos, timeouts ou falhas genéricas de conexão como prova de que o canal está offline. Assim, um canal que ainda está transmitindo, mas sofre com instabilidade, não é abandonado automaticamente.
+- A tentativa automática termina quando o Media3 alcança o estado READY. Se todos os canais forem considerados indisponíveis, a TV apresenta uma mensagem em vez de ficar alternando indefinidamente.
+- A confirmação de HTTP continua obrigatória para cada transmissão HTTP. A associação pendente agora guarda também o ID da fonte, evitando localizar incorretamente um canal quando playlists diferentes contêm entradas com o mesmo ID.
+- Arquivos alterados: core/src/main/java/com/breno2840/iptv/core/storage/TvPlaybackStore.kt, player/src/main/java/com/breno2840/iptv/player/IptvPlayerEngine.kt, tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt e este documento.
+- Áreas preservadas: armazenamento criptografado das playlists e credenciais, parser M3U, importação local/remota, política HTTP/HTTPS, APK Mobile e experiência Mobile. A preferência e a automação são exclusivas da Android TV.
+- **Validação:** aguardando o GitHub Actions executar os testes do core e compilar os módulos core, player, mobile e tv. A classificação de indisponibilidade ainda precisa ser validada em reprodução real com diferentes respostas de servidor.
