@@ -283,3 +283,10 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Arquivo alterado: `mobile/src/main/java/com/breno2840/iptv/mobile/MainActivity.kt` e este documento.
 - Esta é a primeira etapa da revisão visual mobile; configurações completas, tela Sobre/licenças e refinamento visual adicional permanecem para etapas posteriores.
 - **Validação:** aguardando GitHub Actions para executar os testes do core e compilar os módulos core, player, mobile e tv.
+
+
+### Identidade visual e cores adaptáveis no Mobile
+
+- O APK Mobile agora utiliza as cores dinâmicas do sistema em dispositivos Android 12 ou superior, respeitando a paleta escolhida pelo usuário no Android.
+- Em versões anteriores, aplica uma paleta própria discreta em tons naturais, com variações para tema claro e escuro.
+- O tema foi aplicado à biblioteca e à navegação de canais sem alterar a camada de reprodução ou a interface dedicada da TV.
