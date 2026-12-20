@@ -76,7 +76,7 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 | Favoritos e histórico | Não implementados |
 | Temas e personalização | Não implementados |
 | Sobre, créditos e licenças | Não implementados |
-| Teste real de compilação | Ainda não confirmado |
+| Teste real de compilação | Build dos quatro módulos aprovado no workflow 50566454819; testes unitários de regressão adicionados e aguardando execução |
 
 ## Implementação — base compartilhada M3U
 
@@ -132,3 +132,14 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Os comportamentos da TV solicitados foram registrados como requisitos.
 - O log do workflow `50566223868` foi analisado; erro encontrado em `M3uParser.kt:13` e corrigido.
 - **Não declarar build aprovado até o próximo workflow concluir com sucesso.**
+
+
+## Correção do parser M3U e testes de regressão
+
+- O workflow 50566454819 concluiu com sucesso: os quatro módulos (core, player, mobile e tv) foram compilados e os APKs de depuração foram publicados como artefatos.
+- Corrigida a separação do nome de exibição em linhas #EXTINF: a vírgula separadora agora é identificada somente fora de atributos entre aspas simples ou duplas. Isso preserva valores como tvg-name="CNN, International" e group-title="News, World".
+- Adicionada dependência JUnit 4.13.2 ao módulo core e testes de regressão para atributos com vírgulas, nome alternativo via tvg-name e vírgulas no nome de exibição.
+- Arquivos alterados: core/src/main/java/com/breno2840/iptv/core/playlist/M3uParser.kt; core/build.gradle.kts; core/src/test/java/com/breno2840/iptv/core/playlist/M3uParserTest.kt; este documento.
+- Áreas preservadas: módulos player, mobile e tv, arquitetura compartilhada, modelos de fonte e versão Flutter antiga.
+- Ponto de segurança pendente: M3uLoader aceita URLs HTTP e HTTPS, mas os manifests atuais não declaram permissão global para tráfego cleartext. Em Android com target 35, HTTP pode ser bloqueado pela política padrão. Não foi habilitada permissão global automaticamente, pois isso amplia a superfície de tráfego sem criptografia. Antes da integração de URLs, decidir uma política explícita: priorizar HTTPS e apresentar aviso/consentimento quando uma fonte HTTP for adicionada, ou habilitar HTTP conscientemente com o risco de interceptação/modificação do tráfego.
+- Validação após esta alteração: aguardar o workflow disparado pelos commits do parser e dos testes. O build verde 50566454819 valida a etapa anterior, não esta revisão.
