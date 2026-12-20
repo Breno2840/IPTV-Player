@@ -143,3 +143,16 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Áreas preservadas: módulos player, mobile e tv, arquitetura compartilhada, modelos de fonte e versão Flutter antiga.
 - Ponto de segurança pendente: M3uLoader aceita URLs HTTP e HTTPS, mas os manifests atuais não declaram permissão global para tráfego cleartext. Em Android com target 35, HTTP pode ser bloqueado pela política padrão. Não foi habilitada permissão global automaticamente, pois isso amplia a superfície de tráfego sem criptografia. Antes da integração de URLs, decidir uma política explícita: priorizar HTTPS e apresentar aviso/consentimento quando uma fonte HTTP for adicionada, ou habilitar HTTP conscientemente com o risco de interceptação/modificação do tráfego.
 - Validação após esta alteração: aguardar o workflow disparado pelas correções e testes. O build verde 50566454819 valida a etapa anterior, não esta revisão.
+
+
+## Persistência segura das fontes M3U
+
+- O workflow `50567125923` concluiu com sucesso: testes unitários do módulo `core` e compilação dos módulos `core`, `player`, `mobile` e `tv` aprovados.
+- Iniciada a persistência compartilhada das fontes M3U e das entradas analisadas, para que Mobile e Android TV utilizem a mesma biblioteca após reiniciar o aplicativo.
+- Adicionado `IptvSourceStore` em `core/src/main/java/com/breno2840/iptv/core/storage/IptvSourceStore.kt`: observa fontes por Flow, salva/atualiza uma fonte junto com sua última playlist válida e remove fontes por ID.
+- O conteúdo serializado é criptografado com AES-GCM usando uma chave gerenciada pelo Android Keystore antes de ser gravado no Preferences DataStore. Isso protege também tokens que possam estar presentes na URL remota.
+- Dependências adicionadas ao módulo `core`: AndroidX Core KTX, Preferences DataStore e Coroutines Android.
+- Arquivos alterados/adicionados nesta etapa: `core/build.gradle.kts`, `core/src/main/java/com/breno2840/iptv/core/storage/IptvSourceStore.kt` e este documento.
+- Áreas preservadas: parser M3U e seus testes, loader remoto, modelos existentes, módulos de reprodução, interfaces Mobile/TV e versão Flutter antiga.
+- A persistência está sendo construída na camada compartilhada, portanto não pertence exclusivamente a um APK. A próxima validação precisa executar testes e compilar os dois aplicativos.
+- HTTP continua sem liberação global: a decisão de permitir HTTP com aviso explícito ainda precisa de confirmação clara; HTTPS segue preferencial.
