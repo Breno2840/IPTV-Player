@@ -301,3 +301,10 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - Arquivos alterados: `mobile/src/main/java/com/breno2840/iptv/mobile/MainActivity.kt` e este documento.
 - Áreas preservadas: APK Android TV (trabalho pausado), parser/importação M3U, armazenamento criptografado das fontes, política HTTP/HTTPS, engine Media3 e reprodução.
 - **Validação:** aguardando GitHub Actions para confirmar a compilação dos módulos Android.
+
+
+### Correção de compilação após a introdução mobile
+
+- Corrigido o smart cast de `PlaylistEntry.group` na lista de canais. A propriedade agora é validada e capturada em uma variável local antes de ser apresentada.
+- Nenhuma alteração na navegação, na introdução inicial, no parser, na política HTTP/HTTPS ou na reprodução.
+- **Validação:** nova execução do GitHub Actions após a correção.
