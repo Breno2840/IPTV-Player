@@ -89,6 +89,7 @@ private fun TvHome() {
     var showChannelOverlay by remember { mutableStateOf(true) }
     var selectedEntry by remember { mutableStateOf<PlaylistEntry?>(null) }
     var selectedSourceId by remember { mutableStateOf<String?>(null) }
+    var browsingSourceId by remember { mutableStateOf<String?>(null) }
     var resumeAttempted by remember { mutableStateOf(false) }
     var pendingHttpStream by remember { mutableStateOf<Pair<String, PlaylistEntry>?>(null) }
     var autoResumeFlow by remember { mutableStateOf(false) }
@@ -271,6 +272,11 @@ private fun TvHome() {
                     selectedSourceId = null
                     true
                 } else if (nativeEvent.action == AndroidKeyEvent.ACTION_DOWN &&
+                    browsingSourceId != null && nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_BACK
+                ) {
+                    browsingSourceId = null
+                    true
+                } else if (nativeEvent.action == AndroidKeyEvent.ACTION_DOWN &&
                     (nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_MENU ||
                         nativeEvent.keyCode == AndroidKeyEvent.KEYCODE_SETTINGS)
                 ) {
@@ -329,61 +335,96 @@ private fun TvHome() {
                     modifier = Modifier.weight(1.1f),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Fontes adicionadas", style = MaterialTheme.typography.headlineSmall)
-                        Text(sources.size.toString(), style = MaterialTheme.typography.titleMedium)
-                    }
-                    if (sources.isEmpty()) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    val browsingSource = sources.firstOrNull { it.source.id == browsingSourceId }
+                    if (browsingSource == null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Fontes adicionadas", style = MaterialTheme.typography.headlineSmall)
+                            Text(sources.size.toString(), style = MaterialTheme.typography.titleMedium)
+                        }
+                        if (sources.isEmpty()) {
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("Nenhuma playlist", style = MaterialTheme.typography.titleLarge)
+                                    Text(
+                                        "Adicione um arquivo M3U ou informe o endereço da sua playlist para montar a biblioteca.",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        } else {
+                            LazyColumn(
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text("Nenhuma playlist", style = MaterialTheme.typography.titleLarge)
+                                items(sources, key = { it.source.id }) { snapshot ->
+                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(snapshot.source.name, style = MaterialTheme.typography.titleLarge)
+                                            Text(
+                                                "${snapshot.entries.size} canais · " +
+                                                    if (snapshot.source.type.name == "LOCAL_M3U") "Arquivo local" else "URL remota",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Button(
+                                                onClick = { browsingSourceId = snapshot.source.id },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("Abrir canais") }
+                                            TextButton(
+                                                onClick = {
+                                                    scope.launch { repository.remove(snapshot.source.id) }
+                                                }
+                                            ) { Text("Remover fonte") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(onClick = { browsingSourceId = null }) {
+                                Text("Voltar às fontes")
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(browsingSource.source.name, style = MaterialTheme.typography.headlineSmall)
                                 Text(
-                                    "Adicione um arquivo M3U ou informe o endereço da sua playlist para montar a biblioteca.",
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    "${browsingSource.entries.size} canais",
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-                    } else {
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            items(sources, key = { it.source.id }) { snapshot ->
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth().padding(20.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        if (browsingSource.entries.isEmpty()) {
+                            Text("Esta playlist não contém canais.")
+                        } else {
+                            LazyColumn(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                items(browsingSource.entries, key = { it.id }) { entry ->
+                                    Button(
+                                        onClick = { startPlayback(entry, browsingSource.source.id) },
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text(snapshot.source.name, style = MaterialTheme.typography.titleLarge)
                                         Text(
-                                            "${snapshot.entries.size} canais · " +
-                                                if (snapshot.source.type.name == "LOCAL_M3U") "Arquivo local" else "URL remota",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            entry.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1
                                         )
-                                        snapshot.entries.forEach { entry ->
-                                            TextButton(onClick = { startPlayback(entry, snapshot.source.id) }) {
-                                                Text(entry.name, style = MaterialTheme.typography.bodyLarge)
-                                            }
-                                        }
-                                        if (snapshot.entries.size > 4) {
-                                            Text(
-                                                "e mais ${snapshot.entries.size - 4} canais",
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        TextButton(
-                                            onClick = {
-                                                scope.launch { repository.remove(snapshot.source.id) }
-                                            }
-                                        ) { Text("Remover fonte") }
                                     }
                                 }
                             }
