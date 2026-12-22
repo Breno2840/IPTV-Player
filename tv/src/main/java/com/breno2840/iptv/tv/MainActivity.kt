@@ -74,6 +74,7 @@ private fun TvHome() {
     val playbackStore = remember { TvPlaybackStore(context) }
     val lastPlayed by playbackStore.lastPlayed.collectAsState(initial = null)
     val skipOfflineOnStartup by playbackStore.skipOfflineOnStartup.collectAsState(initial = false)
+    val accessibilityMode by playbackStore.accessibilityMode.collectAsState(initial = false)
     val sources by store.sources.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
@@ -309,16 +310,16 @@ private fun TvHome() {
                     Button(
                         onClick = { filePicker.launch(arrayOf("*/*")) },
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().then(if (accessibilityMode) Modifier.height(68.dp) else Modifier)
                     ) { Text("Importar arquivo M3U") }
                     OutlinedButton(
                         onClick = { showSettingsDialog = true; settingsInteractionCount++ },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().then(if (accessibilityMode) Modifier.height(68.dp) else Modifier)
                     ) { Text("Configurações") }
                     OutlinedButton(
                         onClick = { showUrlDialog = true },
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().then(if (accessibilityMode) Modifier.height(68.dp) else Modifier)
                     ) { Text("Adicionar playlist por URL") }
                     if (busy) Text("Importando playlist…")
                     errorMessage?.let {
@@ -366,7 +367,7 @@ private fun TvHome() {
                                 items(sources, key = { it.source.id }) { snapshot ->
                                     Card(modifier = Modifier.fillMaxWidth()) {
                                         Column(
-                                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                            modifier = Modifier.fillMaxWidth().padding(if (accessibilityMode) 28.dp else 20.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(snapshot.source.name, style = MaterialTheme.typography.titleLarge)
@@ -378,8 +379,8 @@ private fun TvHome() {
                                             )
                                             Button(
                                                 onClick = { browsingSourceId = snapshot.source.id },
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) { Text("Abrir canais") }
+                                                modifier = Modifier.fillMaxWidth().then(if (accessibilityMode) Modifier.height(68.dp) else Modifier)
+                                            ) { Text("Abrir canais", style = if (accessibilityMode) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge) }
                                             TextButton(
                                                 onClick = {
                                                     scope.launch { repository.remove(snapshot.source.id) }
@@ -418,11 +419,11 @@ private fun TvHome() {
                                 items(browsingSource.entries, key = { it.id }) { entry ->
                                     Button(
                                         onClick = { startPlayback(entry, browsingSource.source.id) },
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth().then(if (accessibilityMode) Modifier.height(76.dp) else Modifier)
                                     ) {
                                         Text(
                                             entry.name,
-                                            style = MaterialTheme.typography.titleMedium,
+                                            style = if (accessibilityMode) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                                             maxLines = 1
                                         )
                                     }
@@ -466,22 +467,45 @@ private fun TvHome() {
             onDismissRequest = { showSettingsDialog = false },
             title = { Text("Configurações da TV") },
             text = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Pular canais offline ao iniciar", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Se o último canal estiver realmente indisponível, tenta os próximos canais da mesma playlist. Travamentos e conexões lentas não provocam o salto.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Modo acessível", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "Aumenta textos e botões para facilitar o uso com o controle remoto.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = accessibilityMode,
+                            onCheckedChange = { enabled ->
+                                scope.launch { playbackStore.setAccessibilityMode(enabled) }
+                            }
                         )
                     }
-                    Switch(
-                        checked = skipOfflineOnStartup,
-                        onCheckedChange = { enabled -> scope.launch { playbackStore.setSkipOfflineOnStartup(enabled) } }
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Pular canais offline ao iniciar", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Se o último canal estiver realmente indisponível, tenta os próximos canais da mesma playlist. Travamentos e conexões lentas não provocam o salto.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = skipOfflineOnStartup,
+                            onCheckedChange = { enabled -> scope.launch { playbackStore.setSkipOfflineOnStartup(enabled) } }
+                        )
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { showSettingsDialog = false }) { Text("Fechar") } }
