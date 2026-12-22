@@ -337,3 +337,12 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - A seção da lista informa quantos canais correspondem à busca e ao grupo selecionado, mantendo a contagem atualizada durante a filtragem.
 - Nenhuma mudança na reprodução, nos dados das playlists ou na experiência da Android TV.
 - **Validação:** aguardando compilação e testes automatizados no GitHub Actions.
+
+ 
+## Modo acessível na Android TV
+
+- Adicionada às configurações da TV a preferência **Modo acessível**, desativada por padrão e persistida no `TvPlaybackStore`, sem interferir na preferência de retomada do último canal.
+- Quando ativado, aumenta a altura dos principais botões da biblioteca e dos canais, amplia a tipografia dos nomes dos canais e adiciona mais espaçamento aos cartões de fontes. A navegação continua usando os mesmos comandos do controle remoto.
+- O modo normal permanece como padrão. A retomada do último canal, a reprodução, a troca por setas/Channel Up/Down, a política de consentimento HTTP e a opção independente de pular canais offline permanecem preservadas.
+- Alterações: `core/src/main/java/com/breno2840/iptv/core/storage/TvPlaybackStore.kt`, `tv/src/main/java/com/breno2840/iptv/tv/MainActivity.kt` e este documento.
+- **Validação:** aguardando testes e compilação no GitHub Actions; testar também a navegação com controle remoto físico.
