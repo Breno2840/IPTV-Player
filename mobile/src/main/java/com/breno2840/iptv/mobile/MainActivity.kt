@@ -192,26 +192,57 @@ private fun MobileHome() {
                         onSkip = { finishOnboarding() }
                     )
                 } else if (selectedSource == null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("IPTV Player", style = MaterialTheme.typography.headlineMedium)
-                        Text(
-                            "Sua biblioteca de canais",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("▶", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("IPTV Player", style = MaterialTheme.typography.headlineSmall)
+                            Text(
+                                "Sua biblioteca pessoal",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = { filePicker.launch(arrayOf("*/*")) },
-                            enabled = !busy,
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Importar arquivo") }
-                        OutlinedButton(
-                            onClick = { showUrlDialog = true },
-                            enabled = !busy,
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Adicionar URL") }
+                    Text("Adicionar playlist", style = MaterialTheme.typography.titleLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Card(
+                            modifier = Modifier.weight(1f).clickable(enabled = !busy) { filePicker.launch(arrayOf("*/*")) },
+                            shape = RoundedCornerShape(22.dp),
+                            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("▣", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text("Arquivo M3U", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text("Do dispositivo", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.weight(1f).clickable(enabled = !busy) { showUrlDialog = true },
+                            shape = RoundedCornerShape(22.dp),
+                            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("↗", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                                Text("Por endereço", style = MaterialTheme.typography.titleMedium)
+                                Text("Link da playlist", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
 
                     if (busy) Text("Importando playlist…")
@@ -229,16 +260,28 @@ private fun MobileHome() {
                     }
 
                     if (sources.isEmpty()) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(28.dp),
+                            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                        ) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text("Sua biblioteca está vazia", style = MaterialTheme.typography.titleMedium)
+                                Box(
+                                    modifier = Modifier.size(76.dp).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("▤", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                                Text("Sua biblioteca está vazia", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                                 Text(
-                                    "Adicione uma playlist M3U do dispositivo ou por endereço para começar.",
+                                    "Adicione uma playlist para organizar seus canais e começar a assistir.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }
