@@ -329,3 +329,11 @@ Arquivo local e URL remota são duas maneiras de fornecer uma playlist M3U e dev
 - As alterações atuam apenas na interface mobile; importação, persistência, parser, consentimento HTTP/HTTPS e engine Media3 permanecem sem mudanças. A interface da Android TV continua pausada.
 - Arquivos alterados: mobile/src/main/java/com/breno2840/iptv/mobile/MainActivity.kt e este documento.
 - **Validação:** aguardando GitHub Actions para compilar todos os módulos e executar os testes do core.
+
+
+### Refinamento da navegação e contagem na lista de canais mobile
+
+- O cabeçalho da fonte agora apresenta retorno à biblioteca e quantidade total de canais em uma identificação compacta.
+- A seção da lista informa quantos canais correspondem à busca e ao grupo selecionado, mantendo a contagem atualizada durante a filtragem.
+- Nenhuma mudança na reprodução, nos dados das playlists ou na experiência da Android TV.
+- **Validação:** aguardando compilação e testes automatizados no GitHub Actions.
