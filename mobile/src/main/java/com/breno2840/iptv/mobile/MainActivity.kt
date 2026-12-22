@@ -340,13 +340,30 @@ private fun MobileHome() {
                         }
                     }
                 } else {
-                    TextButton(
-                        onClick = {
-                            selectedSourceId = null
-                            channelQuery = ""
-                            selectedGroup = null
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = {
+                                selectedSourceId = null
+                                channelQuery = ""
+                                selectedGroup = null
+                            }
+                        ) { Text("‹  Biblioteca") }
+                        Spacer(Modifier.weight(1f))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                "${selectedSource.entries.size} canais",
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
                         }
-                    ) { Text("‹  Voltar às fontes") }
+                    }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(selectedSource.source.name, style = MaterialTheme.typography.headlineSmall)
@@ -394,6 +411,19 @@ private fun MobileHome() {
                     val filteredEntries = selectedSource.entries.filter { entry ->
                         entry.name.contains(channelQuery.trim(), ignoreCase = true) &&
                             (selectedGroup == null || entry.group == selectedGroup)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("CANAIS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "${filteredEntries.size} encontrados",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
 
                     if (filteredEntries.isEmpty()) {
