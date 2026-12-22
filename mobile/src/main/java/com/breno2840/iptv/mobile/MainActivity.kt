@@ -29,12 +29,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -92,10 +95,12 @@ private fun MobileHome() {
     BackHandler(enabled = showOnboarding && onboardingPage > 0) { onboardingPage-- }
     var selectedSourceId by remember { mutableStateOf<String?>(null) }
     var channelQuery by remember { mutableStateOf("") }
+    var selectedGroup by remember { mutableStateOf<String?>(null) }
     val selectedSource = sources.firstOrNull { it.source.id == selectedSourceId }
     BackHandler(enabled = selectedSource != null) {
         selectedSourceId = null
         channelQuery = ""
+        selectedGroup = null
     }
     val scope = rememberCoroutineScope()
 
@@ -278,6 +283,7 @@ private fun MobileHome() {
                                                 onClick = {
                                                     selectedSourceId = snapshot.source.id
                                                     channelQuery = ""
+                                                    selectedGroup = null
                                                 },
                                                 modifier = Modifier.weight(1f)
                                             ) { Text("Explorar canais  ›") }
@@ -295,6 +301,7 @@ private fun MobileHome() {
                         onClick = {
                             selectedSourceId = null
                             channelQuery = ""
+                            selectedGroup = null
                         }
                     ) { Text("‹  Voltar às fontes") }
 
@@ -316,8 +323,34 @@ private fun MobileHome() {
                         placeholder = { Text("Digite o nome do canal") }
                     )
 
-                    val filteredEntries = selectedSource.entries.filter {
-                        it.name.contains(channelQuery.trim(), ignoreCase = true)
+                    val availableGroups = selectedSource.entries
+                        .mapNotNull { it.group?.takeIf(String::isNotBlank) }
+                        .distinct()
+                        .sorted()
+
+                    if (availableGroups.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedGroup == null,
+                                onClick = { selectedGroup = null },
+                                label = { Text("Todos") }
+                            )
+                            availableGroups.forEach { group ->
+                                FilterChip(
+                                    selected = selectedGroup == group,
+                                    onClick = { selectedGroup = if (selectedGroup == group) null else group },
+                                    label = { Text(group, maxLines = 1) }
+                                )
+                            }
+                        }
+                    }
+
+                    val filteredEntries = selectedSource.entries.filter { entry ->
+                        entry.name.contains(channelQuery.trim(), ignoreCase = true) &&
+                            (selectedGroup == null || entry.group == selectedGroup)
                     }
 
                     if (filteredEntries.isEmpty()) {
