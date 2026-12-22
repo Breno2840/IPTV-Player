@@ -27,6 +27,7 @@ class TvPlaybackStore(context: Context) {
     private val sourceKey = stringPreferencesKey("last_source_id")
     private val entryKey = stringPreferencesKey("last_entry_id")
     private val skipOfflineKey = booleanPreferencesKey("skip_offline_on_startup")
+    private val accessibilityModeKey = booleanPreferencesKey("accessibility_mode")
 
     val skipOfflineOnStartup: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[skipOfflineKey] ?: false
@@ -34,6 +35,14 @@ class TvPlaybackStore(context: Context) {
 
     suspend fun setSkipOfflineOnStartup(enabled: Boolean) {
         dataStore.edit { preferences -> preferences[skipOfflineKey] = enabled }
+    }
+
+    val accessibilityMode: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[accessibilityModeKey] ?: false
+    }
+
+    suspend fun setAccessibilityMode(enabled: Boolean) {
+        dataStore.edit { preferences -> preferences[accessibilityModeKey] = enabled }
     }
 
     val lastPlayed: Flow<TvPlaybackPosition?> = dataStore.data.map { preferences ->
