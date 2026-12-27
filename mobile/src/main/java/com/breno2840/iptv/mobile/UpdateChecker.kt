@@ -110,6 +110,8 @@ private fun findUpdate(context: Context, assetName: String): AppRelease? {
         }
         val safeUrl = apkUrl?.takeIf { it.startsWith("https://github.com/") } ?: return null
         AppRelease(tag, code, json.optString("body"), safeUrl)
+    } catch (_: Exception) {
+        null
     } finally {
         connection.disconnect()
     }
