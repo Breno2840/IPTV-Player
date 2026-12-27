@@ -75,7 +75,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MobileHome() }
+        setContent { MobileHome() ; UpdateCheckerUi("iptv-player-mobile.apk") }
     }
 }
 
